@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Disco Studio 2.0</title>
+<title>Disco Studio 3.0</title>
 <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -472,7 +472,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 class="text-base font-extrabold tracking-tight truncate-text">Disco Studio</h1>
-          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">2.0</span>
+          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.0</span>
         </div>
       </div>
     </div>
@@ -544,11 +544,31 @@
     <div class="flex items-center gap-1.5 flex-wrap">
       <button type="button" id="voiceBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#06b6d4,#7c3aed);color:#fff;">Snakk</button>
       <button type="button" id="voiceLangBtn" class="pill-btn shrink-0" title="Bytt talespråk (norsk/engelsk)">NO</button>
+      <button type="button" id="singVocalBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;box-shadow:0 3px 12px rgba(236,72,153,0.35);">Syng vokal</button>
       <button type="button" id="humBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#f43f5e,#ff4fd8);color:#fff;">Nynn</button>
-      <form id="cmdForm" class="flex flex-1 min-w-[160px] gap-1.5">
-        <input id="cmdInput" type="text" placeholder="Skriv el. snakk: «orgel og gitar», «126 bpm», «Dm7 til F»…" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+      <form id="cmdForm" class="flex flex-1 min-w-[150px] gap-1.5">
+        <input id="cmdInput" type="text" placeholder="Snakk el. skriv: «kvinnevokal», «orgel», «126 bpm»…" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
         <button type="submit" class="rounded-xl px-3 py-2 text-xs font-bold border-0 bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0">Kjør</button>
       </form>
+    </div>
+    <!-- AI Studio Vocal Looper & Female Voice Converter -->
+    <div id="vocalStudioCard" class="hidden rounded-xl p-2.5 border border-[var(--border)] bg-[var(--background)] space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="vocalStudioBadge" class="text-xs font-extrabold px-2 py-0.5 rounded-full" style="background:rgba(245,158,11,0.18);color:#fbbf24;">Vokalstudio</span>
+          <span id="vocalStudioInfo" class="text-xs text-[var(--muted-foreground)] truncate-text">Syng 4 takter oppå beatet</span>
+        </div>
+        <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+          <input id="autoAiVocalToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>Auto kvinnevokal</span>
+        </label>
+      </div>
+      <canvas id="vocalWaveCanvas" class="w-full rounded-lg" style="height:44px;background:#0a0616;border:1px solid rgba(251,191,36,0.28);display:block;"></canvas>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <select id="aiVoiceSelect" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] flex-1 min-w-[155px]"></select>
+        <button type="button" id="convertAiVocalBtn" class="rounded-lg px-3 py-1.5 text-xs font-extrabold border-0 cursor-pointer" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;">Gjør til kvinnevokal (AI)</button>
+        <button type="button" id="clearVocalTakeBtn" class="pill-btn">Slett</button>
+      </div>
     </div>
     <div id="voiceStatusBar" class="hidden rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] flex items-center justify-between gap-2">
       <span id="voiceStatusText" class="text-[var(--foreground)] font-semibold"></span>
@@ -701,13 +721,32 @@
       <div id="jsonLog" class="json-log"></div>
     </div>
 
+    <!-- AI Vocal (ElevenLabs) + Studio Proxy + Gemini Connection -->
+    <div class="panel-card space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm font-bold">AI Kvinnevokal (ElevenLabs) &amp; Studio-motor</h2>
+        <span id="elevenModeBadge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Venter på nøkkel/server</span>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)]">For ekte studioprodusert kvinnevokal som følger melodien og teksten du synger i sanntid: legg inn ElevenLabs API-nøkkel (lagres kun lokalt i din nettleser) og eventuelt Studio-server / Cloudflare Worker-adresse for 100 % CORS-fri bruk fra iPhone.</p>
+      <div class="flex flex-wrap gap-2">
+        <input id="elevenKeyInput" type="password" placeholder="sk_… (ElevenLabs API-nøkkel, lokalt lagret)" class="flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <button type="button" id="saveElevenBtn" class="pill-btn active">Lagre</button>
+        <button type="button" id="loadVoicesBtn" class="pill-btn">Hent stemmer</button>
+        <button type="button" id="clearElevenBtn" class="pill-btn">Fjern</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <input id="proxyUrlInput" type="url" placeholder="Valgfri Studio-proxy URL (f.eks. https://din-worker.workers.dev)" class="flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <button type="button" id="saveProxyBtn" class="pill-btn">Lagre proxy</button>
+      </div>
+    </div>
+
     <!-- Optional Gemini API Connection -->
     <div class="panel-card space-y-2">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h2 class="text-sm font-bold">Valgfri Gemini AI-kobling (API-nøkkel)</h2>
+        <h2 class="text-sm font-bold">Valgfri Gemini AI-kobling (fri stemmestyring)</h2>
         <span id="aiModeBadge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Lokal parser aktiv</span>
       </div>
-      <p class="text-xs text-[var(--muted-foreground)]">Uten nøkkel funker alt 100% gratis og lynraskt lokalt. Med en egen Gemini API-nøkkel (kun lagret i din nettleser) kan AI oversette helt frie beskrivelser til studio-kommandoer.</p>
+      <p class="text-xs text-[var(--muted-foreground)]">Uten nøkkel funker alt 100 % gratis lokalt. Med en Gemini API-nøkkel oversetter AI frie beskrivelser på norsk og engelsk direkte til JSON-kommandoer for låten og vokalen.</p>
       <div class="flex flex-wrap gap-2">
         <input id="apiKeyInput" type="password" placeholder="AIza… (valgfri, lagres kun lokalt)" class="flex-1 min-w-[190px] rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
         <button type="button" id="saveKeyBtn" class="pill-btn active">Lagre</button>
@@ -886,7 +925,8 @@
       texture:    { label: 'Gitar / Stryk', color: '#34d399', on: false, vol: 0.58, mode: 'guitar', modes: [['guitar','Gitar'],['strings','Stryk'],['both','Begge']] },
       arp:        { label: 'Arpeggio', color: '#60a5fa', on: false, vol: 0.50, mode: 'updown', modes: [['up','Opp'],['down','Ned'],['updown','Sikk-sakk'],['rnd','Glitre']] },
       vocal:      { label: 'Vokalchop', color: '#fb7185', on: true,  vol: 0.54, mode: 'ah',     modes: [['ah','Ah/Oh'],['ee','Ee/Eh'],['hey','Hey']] },
-      lead:       { label: 'Melodi', color: '#f472b6', on: true,  vol: 0.64, mode: 'synth',  modes: [['synth','Synth'],['flute','Fløyte'],['pluck','Pluck']] }
+      lead:       { label: 'Melodi', color: '#f472b6', on: true,  vol: 0.64, mode: 'synth',  modes: [['synth','Synth'],['flute','Fløyte'],['pluck','Pluck']] },
+      aiVocal:    { label: 'Din AI-vokal', color: '#f59e0b', on: true,  vol: 0.92, mode: 'diva',   modes: [['diva','Diva'],['clean','Ren'],['french','French'],['octave','+Oktav']] }
     },
     patterns: deepClone(PATTERN_PRESETS.disco),
     topline: deepClone(DEFAULT_TOPLINE),
@@ -894,12 +934,41 @@
     currentStep: 0,
     currentBar: 0,
     activeChordName: 'Dm7',
-    apiKey: ''
+    apiKey: '',
+    elevenKey: '',
+    proxyUrl: '',
+    aiVoiceId: '21m00Tcm4TlvDq8ikWAM',
+    aiVoices: [
+      { id: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel — Disco Diva (Kvinne)' },
+      { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah — Soulful Female' },
+      { id: '9BWtsMINqrJLrRacOk9x', name: 'Aria — Warm Alto (Kvinne)' },
+      { id: 'FGY2WhTYpPnrIDTdsKH5', name: 'Laura — Bright Pop (Kvinne)' },
+      { id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda — Smooth House (Kvinne)' },
+      { id: 'Xb7hH8MSUJpSbSDYk0k2', name: 'Alice — UK Club Diva (Kvinne)' }
+    ],
+    vocalBars: 4,
+    vocalIsAi: false,
+    vocalLabel: ''
   };
 
   try {
     state.apiKey = localStorage.getItem('disco_studio_api_key') || localStorage.getItem('helium_disco_api_key') || '';
+    state.elevenKey = localStorage.getItem('disco_studio_eleven_key') || '';
+    state.proxyUrl = localStorage.getItem('disco_studio_proxy_url') || '';
+    const savedVoice = localStorage.getItem('disco_studio_voice_id');
+    if (savedVoice) state.aiVoiceId = savedVoice;
   } catch (e) {}
+
+  // Auto-detect when served from our own zero-CORS Studio Server (server.js)
+  let serverHasEleven = false;
+  let serverHasGemini = false;
+  function getEffectiveProxyBase() {
+    if (state.proxyUrl) return state.proxyUrl.replace(/\/+$/, '');
+    if (window.location && /^https?:/.test(window.location.protocol) && !window.location.hostname.endsWith('github.io') && window.location.port !== '18923') {
+      return window.location.origin;
+    }
+    return '';
+  }
 
   // Per-track live visual activity meter (0..1)
   const trackMeters = Object.fromEntries(Object.keys(state.tracks).map(k => [k, 0]));
@@ -1768,6 +1837,71 @@
       o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03);
     }
 
+    function playVocalLoopBuffer(t, audioBuffer, vol, mode) {
+      if (!audioBuffer) return;
+      const dur = audioBuffer.duration;
+      const stripIn = audioCtx.createGain();
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = mode === 'french' ? 320 : 95;
+
+      const presence = audioCtx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 3200;
+      presence.Q.value = 1.1;
+      presence.gain.value = mode === 'french' ? 2.5 : 4.2;
+
+      const air = audioCtx.createBiquadFilter();
+      air.type = 'highshelf';
+      air.frequency.value = 9200;
+      air.gain.value = mode === 'diva' ? 4.0 : 2.5;
+
+      const vComp = audioCtx.createDynamicsCompressor();
+      vComp.threshold.value = -16;
+      vComp.knee.value = 8;
+      vComp.ratio.value = 4.2;
+      vComp.attack.value = 0.006;
+      vComp.release.value = 0.11;
+
+      const out = audioCtx.createGain();
+      out.gain.setValueAtTime(vol * 1.15, t);
+
+      if (mode === 'diva') {
+        // Wide studio Disco Diva double-tracked shimmer
+        [-10, 0, 10].forEach((det, idx) => {
+          const s = audioCtx.createBufferSource();
+          s.buffer = audioBuffer;
+          if (s.detune) s.detune.value = det;
+          const g = audioCtx.createGain();
+          g.gain.value = idx === 1 ? 0.85 : 0.34;
+          const pan = createPanner(idx === 0 ? -0.52 : idx === 2 ? 0.52 : 0);
+          s.connect(g); g.connect(pan); pan.connect(stripIn);
+          s.start(t); s.stop(t + dur + 0.05);
+        });
+      } else {
+        const s = audioCtx.createBufferSource();
+        s.buffer = audioBuffer;
+        if (mode === 'octave') s.playbackRate.value = 1.2599; // +4 semitones bright chipmunk/house hook
+        s.connect(stripIn);
+        s.start(t); s.stop(t + dur + 0.05);
+      }
+
+      if (mode === 'french') {
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2400, t);
+        lp.Q.value = 3.2;
+        stripIn.connect(hp); hp.connect(lp); lp.connect(vComp);
+      } else {
+        stripIn.connect(hp); hp.connect(presence); presence.connect(air); air.connect(vComp);
+      }
+
+      vComp.connect(out);
+      out.connect(sidechainBus);
+      out.connect(revHp);
+      out.connect(delayNodeR);
+    }
+
     return {
       ctx: audioCtx,
       masterGain,
@@ -1789,7 +1923,8 @@
       playStrings,
       playArp,
       playVocalChop,
-      playLead
+      playLead,
+      playVocalLoopBuffer
     };
   }
 
@@ -1807,10 +1942,16 @@
   let arpCursor = 0;
   const visualQueue = [];
 
-  // Live WAV buffers
+  // Live WAV buffers & AI Studio Vocal Buffers
   let recBuffersL = [];
   let recBuffersR = [];
   let recLength = 0;
+
+  let rawVocalBuffer = null;     // User's beat-trimmed sung AudioBuffer
+  let rawVocalWavBlob = null;    // Pristine 16-bit WAV sent to ElevenLabs STS
+  let activeVocalBuffer = null;  // Either rawVocalBuffer or AI female vocal AudioBuffer
+  let vocalWavePeaks = [];       // Normalized 64-bar waveform for UI & 3D stage ribbon
+  let vocalEnergy = 0;
 
   // iOS Silent-Switch & WKWebView Playback Session Unlocker
   const SILENT_WAV_DATA = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -2030,6 +2171,29 @@
       });
     }
 
+    // Real Sung / AI Female Vocal Loop (beat-locked to Bar 1 Step 0 every 2 or 4 bars!)
+    if (state.tracks.aiVocal && state.tracks.aiVocal.on && activeVocalBuffer) {
+      const cycleBars = state.vocalBars === 2 ? 2 : 4;
+      if (step === 0 && (bar % cycleBars === 0)) {
+        let bufToPlay = activeVocalBuffer;
+        if (isOffline && targetEngine.ctx !== engine?.ctx) {
+          // Clone AudioBuffer cleanly into OfflineAudioContext sampleRate
+          const cloned = targetEngine.ctx.createBuffer(activeVocalBuffer.numberOfChannels, activeVocalBuffer.length, activeVocalBuffer.sampleRate);
+          for (let c = 0; c < activeVocalBuffer.numberOfChannels; c++) {
+            cloned.getChannelData(c).set(activeVocalBuffer.getChannelData(c));
+          }
+          bufToPlay = cloned;
+        }
+        targetEngine.playVocalLoopBuffer(when, bufToPlay, state.tracks.aiVocal.vol, state.tracks.aiVocal.mode);
+        hits.aiVocal = 1.0;
+      } else if (vocalWavePeaks.length) {
+        const totalSteps = cycleBars * 16;
+        const pos = ((bar % cycleBars) * 16 + step) / totalSteps;
+        const pIdx = Math.min(vocalWavePeaks.length - 1, Math.floor(pos * vocalWavePeaks.length));
+        if (vocalWavePeaks[pIdx] > 0.14) hits.aiVocal = Math.min(1, vocalWavePeaks[pIdx] * 1.4);
+      }
+    }
+
     if (!isOffline) {
       visualQueue.push({
         time: when,
@@ -2225,6 +2389,21 @@
     if (intent.macro) { triggerMacro(intent.macro); changed = true; }
     if (intent.clearLead) { state.topline = []; changed = true; flashLabel = 'MELODI TØMT'; }
     if (intent.newRiff) { generateDemoRiff(); changed = true; }
+    if (intent.startSing) { toggleSingVocal(); changed = true; }
+    if (intent.aiVoiceId) {
+      state.aiVoiceId = intent.aiVoiceId;
+      const sel = document.getElementById('aiVoiceSelect');
+      if (sel) sel.value = state.aiVoiceId;
+      changed = true;
+    }
+    if (intent.convertFemaleVocal) {
+      if (rawVocalWavBlob) {
+        convertVocalToAi();
+      } else {
+        toggleSingVocal();
+      }
+      changed = true;
+    }
 
     if (changed) {
       syncAllAudioParams();
@@ -2316,6 +2495,32 @@
       else { tracks.push({ id: 'lead', on: !turnOff }); matched = true; }
     }
 
+    if (/\b(syng|sing|ta opp vokal|record vocal|ny vokal)\b/.test(s)) {
+      intent.startSing = true; matched = true;
+    }
+    if (/\b(kvinnevokal|kvinne|female|diva|soul vokal|gjør til vokal)\b/.test(s)) {
+      intent.convertFemaleVocal = true;
+      tracks.push({ id: 'aiVocal', on: !turnOff, mode: 'diva' });
+      matched = true;
+    }
+    const voiceNameMap = {
+      rachel: '21m00Tcm4TlvDq8ikWAM',
+      sarah: 'EXAVITQu4vr4xnSDxMaL',
+      aria: '9BWtsMINqrJLrRacOk9x',
+      laura: 'FGY2WhTYpPnrIDTdsKH5',
+      matilda: 'XrExE9yKIg1WjnnlVkGX',
+      alice: 'Xb7hH8MSUJpSbSDYk0k2'
+    };
+    Object.entries(voiceNameMap).forEach(([vn, vid]) => {
+      if (new RegExp('\\b' + vn + '\\b').test(s)) {
+        intent.aiVoiceId = vid;
+        intent.convertFemaleVocal = true;
+        matched = true;
+      }
+    });
+    if (/\b(min vokal|ai vokal|sangspor)\b/.test(s)) {
+      tracks.push({ id: 'aiVocal', on: !turnOff }); matched = true;
+    }
     if (/\b(riff|ny melodi)\b/.test(s)) { intent.newRiff = true; matched = true; }
     if (/\b(drop)\b/.test(s)) { intent.macro = 'drop'; matched = true; }
     if (/\b(build|bygg|riser)\b/.test(s)) { intent.macro = 'build'; matched = true; }
@@ -2336,20 +2541,33 @@
   async function processCommand(raw) {
     if (!raw || !raw.trim()) return;
     ensureAudio();
-    if (state.apiKey) {
+    const proxyBase = getEffectiveProxyBase();
+    if (state.apiKey || (proxyBase && serverHasGemini)) {
       try {
         toast('Gemini AI tenker…');
-        const prompt = `You are a disco house studio controller. Current state: key=${state.keyId}, bpm=${state.bpm}, prog=${state.progId}, tracks=${JSON.stringify(Object.fromEntries(Object.entries(state.tracks).map(([k,v])=>[k,{on:v.on,mode:v.mode}])))}. Return ONLY compact valid JSON: {"bpm"?:100-140,"key"?:"Dm"|"Am"|"Gm"|"Fm"|"Em"|"Cm","prog"?:"classic"|"video"|"french"|"piano90"|"studio54","style"?:"disco"|"french"|"piano90"|"nudisco"|"studio54"|"video","filterCutoff"?:260-16000,"macro"?:"build"|"drop"|"break","tracks"?:[{"id":"drums"|"tambourine"|"bass"|"chords"|"texture"|"arp"|"vocal"|"lead","on":bool,"mode"?:string}],"clearLead"?:bool,"newRiff"?:bool}. User command: ${raw}`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-          })
-        });
+        const prompt = `You are a disco house studio controller. Current state: key=${state.keyId}, bpm=${state.bpm}, prog=${state.progId}, hasSungVocal=${!!rawVocalWavBlob}, tracks=${JSON.stringify(Object.fromEntries(Object.entries(state.tracks).map(([k,v])=>[k,{on:v.on,mode:v.mode}])))}. Return ONLY compact valid JSON: {"bpm"?:100-140,"key"?:"Dm"|"Am"|"Gm"|"Fm"|"Em"|"Cm","prog"?:"classic"|"video"|"french"|"piano90"|"studio54","style"?:"disco"|"french"|"piano90"|"nudisco"|"studio54"|"video","filterCutoff"?:260-16000,"macro"?:"build"|"drop"|"break","tracks"?:[{"id":"drums"|"tambourine"|"bass"|"chords"|"texture"|"arp"|"vocal"|"lead"|"aiVocal","on":bool,"mode"?:string}],"clearLead"?:bool,"newRiff"?:bool,"startSing"?:bool,"convertFemaleVocal"?:bool}. User command: ${raw}`;
+        let res;
+        if (proxyBase && (serverHasGemini || state.proxyUrl)) {
+          res = await fetch(`${proxyBase}/api/gemini/command`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(state.apiKey ? { 'x-gemini-key': state.apiKey } : {})
+            },
+            body: JSON.stringify({ prompt })
+          });
+        } else {
+          res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+            })
+          });
+        }
         const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.text;
         if (text) {
           const parsed = JSON.parse(text);
           if (applyIntentObject(parsed, raw)) return;
@@ -2745,6 +2963,396 @@
     showVoiceStatus(`Lagret ${state.topline.length} nynnede toner på Melodi-sporet!`);
     flashStage(`${state.topline.length} NYE TONER!`);
     if (!state.playing) togglePlay();
+  }
+
+  // ---- FULL STUDIO SINGING RECORDER & AI FEMALE VOCAL CONVERTER (ELEVENLABS STS) ----
+  let singStream = null;
+  let singSource = null;
+  let singProc = null;
+  let singSink = null;
+  let singChunks = [];
+  let singSampleRate = 48000;
+  let singRecording = false;
+  let singCountTimer = null;
+  let singStopTimer = null;
+
+  function computeWaveformPeaks(buffer, bars = 64) {
+    if (!buffer) return [];
+    const data = buffer.getChannelData(0);
+    const step = Math.max(1, Math.floor(data.length / bars));
+    const peaks = [];
+    for (let i = 0; i < bars; i++) {
+      let max = 0;
+      const start = i * step;
+      const end = Math.min(data.length, start + step);
+      for (let j = start; j < end; j++) {
+        const a = Math.abs(data[j]);
+        if (a > max) max = a;
+      }
+      peaks.push(max);
+    }
+    return peaks;
+  }
+
+  function drawVocalWaveform() {
+    const c = document.getElementById('vocalWaveCanvas');
+    if (!c || !c.getContext) return;
+    const rect = c.getBoundingClientRect();
+    const w = Math.max(200, rect.width || 320);
+    const h = Math.max(36, rect.height || 44);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
+      c.width = Math.floor(w * dpr);
+      c.height = Math.floor(h * dpr);
+    }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    if (!vocalWavePeaks.length) {
+      g.fillStyle = 'rgba(255,255,255,0.28)';
+      g.font = '12px sans-serif';
+      g.fillText('Ingen vokal tatt opp ennå — trykk Syng vokal', 10, h * 0.62);
+      return;
+    }
+
+    const cycleBars = state.vocalBars === 2 ? 2 : 4;
+    const playProgress = state.playing
+      ? (((state.currentBar % cycleBars) * 16 + state.currentStep) / (cycleBars * 16))
+      : -1;
+
+    const bw = w / vocalWavePeaks.length;
+    vocalWavePeaks.forEach((pk, idx) => {
+      const barH = Math.max(3, pk * (h - 8));
+      const x = idx * bw + 1;
+      const y = (h - barH) * 0.5;
+      const isPast = playProgress >= 0 && (idx / vocalWavePeaks.length) <= playProgress;
+      g.fillStyle = state.vocalIsAi
+        ? (isPast ? '#38e8ff' : '#f59e0b')
+        : (isPast ? '#ff4fd8' : '#a855f7');
+      g.fillRect(x, y, Math.max(2, bw - 2), barH);
+    });
+
+    if (playProgress >= 0) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(playProgress * w, 0, 2, h);
+    }
+  }
+
+  function renderVoiceSelect() {
+    const sel = document.getElementById('aiVoiceSelect');
+    if (!sel) return;
+    sel.innerHTML = '';
+    state.aiVoices.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = v.name;
+      if (v.id === state.aiVoiceId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const badge = document.getElementById('elevenModeBadge');
+    if (badge) {
+      const proxy = getEffectiveProxyBase();
+      if (proxy && serverHasEleven) badge.textContent = 'Studio-server aktiv (CORS-fri)';
+      else if (state.elevenKey && proxy) badge.textContent = 'ElevenLabs + Proxy klar';
+      else if (state.elevenKey) badge.textContent = 'ElevenLabs-nøkkel klar';
+      else badge.textContent = 'Venter på nøkkel/server';
+    }
+  }
+
+  function stopSingGraph() {
+    clearTimeout(singCountTimer);
+    clearTimeout(singStopTimer);
+    singCountTimer = null;
+    singStopTimer = null;
+    singRecording = false;
+    try { if (singSource) singSource.disconnect(); } catch (e) {}
+    try { if (singProc) singProc.disconnect(); } catch (e) {}
+    try { if (singSink) singSink.disconnect(); } catch (e) {}
+    singSource = null; singProc = null; singSink = null;
+    if (singStream) {
+      singStream.getTracks().forEach(tr => tr.stop());
+      singStream = null;
+    }
+    setMicDuck(false);
+    const btn = document.getElementById('singVocalBtn');
+    if (btn) btn.textContent = 'Syng vokal';
+  }
+
+  function finalizeSungTake(audioCtx) {
+    if (!singChunks.length) {
+      showVoiceStatus('Ingen lyd fanget opp under vokalopptaket — prøv igjen.', true);
+      return;
+    }
+    const totalLen = singChunks.reduce((acc, a) => acc + a.length, 0);
+    const merged = new Float32Array(totalLen);
+    let off = 0;
+    for (const chunk of singChunks) {
+      merged.set(chunk, off);
+      off += chunk.length;
+    }
+
+    // Trim ~55ms hardware mic input latency and align cleanly to exact 2 or 4 bars!
+    const latencySamples = Math.min(Math.floor(merged.length * 0.15), Math.floor(singSampleRate * 0.055));
+    const trimmed = merged.subarray(latencySamples);
+    const barSec = (60 / state.bpm) * 4;
+    const actualSec = trimmed.length / singSampleRate;
+    const bars = actualSec < barSec * 2.6 ? 2 : 4;
+    state.vocalBars = bars;
+    const targetSamples = Math.floor(barSec * bars * singSampleRate);
+
+    // Normalize vocal cleanly to -1 dB with gentle fade-in/out (zero click on loop!)
+    let peak = 0;
+    for (let i = 0; i < trimmed.length; i++) {
+      const a = Math.abs(trimmed[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak < 0.004) {
+      showVoiceStatus('Opptaket var helt stille — sjekk mikrofonen og syng litt tydeligere!', true);
+      return;
+    }
+    const normGain = Math.min(6.0, 0.88 / peak);
+    const finalBuf = audioCtx.createBuffer(1, targetSamples, singSampleRate);
+    const out = finalBuf.getChannelData(0);
+    const copyLen = Math.min(trimmed.length, targetSamples);
+    const fadeLen = Math.min(Math.floor(singSampleRate * 0.015), Math.floor(copyLen / 4));
+    for (let i = 0; i < copyLen; i++) {
+      let env = 1;
+      if (i < fadeLen) env = i / fadeLen;
+      else if (i > copyLen - fadeLen) env = (copyLen - i) / fadeLen;
+      out[i] = Math.max(-1, Math.min(1, trimmed[i] * normGain * env));
+    }
+
+    rawVocalBuffer = finalBuf;
+    rawVocalWavBlob = encodeWav([out], [out], targetSamples, singSampleRate);
+    activeVocalBuffer = finalBuf;
+    state.vocalIsAi = false;
+    state.vocalLabel = `Din vokal (${bars} takter)`;
+    state.tracks.aiVocal.on = true;
+    vocalWavePeaks = computeWaveformPeaks(activeVocalBuffer, 64);
+
+    document.getElementById('vocalStudioCard').classList.remove('hidden');
+    document.getElementById('vocalStudioBadge').textContent = 'Din vokal';
+    document.getElementById('vocalStudioInfo').textContent = `${bars} takter tatt opp · looper i takt`;
+    drawVocalWaveform();
+    renderTracksGrid();
+    flashStage('VOKAL TATT OPP!');
+    logJson('vocal.recorded', { bars, bpm: state.bpm, seconds: Number((targetSamples / singSampleRate).toFixed(2)) });
+
+    // Auto-convert immediately to female studio vocal if ElevenLabs / Studio Server is connected!
+    const autoOn = document.getElementById('autoAiVocalToggle')?.checked;
+    if (autoOn && (state.elevenKey || (getEffectiveProxyBase() && serverHasEleven))) {
+      convertVocalToAi();
+    } else {
+      showVoiceStatus(`Vokal-loop (${bars} takter) kjører i takt! Legg inn ElevenLabs-nøkkel under Lagre & Del for 1-trykks ekte kvinnevokal.`);
+    }
+  }
+
+  async function toggleSingVocal() {
+    const btn = document.getElementById('singVocalBtn');
+    const card = document.getElementById('vocalStudioCard');
+
+    if (singRecording || singCountTimer) {
+      const ctxRef = engine?.ctx;
+      const hadChunks = singChunks.length > 0;
+      stopSingGraph();
+      if (hadChunks && ctxRef) finalizeSungTake(ctxRef);
+      return;
+    }
+
+    card.classList.remove('hidden');
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      showVoiceStatus('Mikrofon-opptak krever vanlig Safari/Chrome på https-lenke (ikke innebygd visning).', true);
+      return;
+    }
+
+    try {
+      setMicDuck(true);
+      const eng = ensureAudio();
+      setIosAudioSession('play-and-record');
+      if (eng.ctx.state !== 'running') await eng.ctx.resume().catch(() => {});
+
+      singStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+      });
+
+      singSampleRate = eng.ctx.sampleRate;
+      singChunks = [];
+      singSource = eng.ctx.createMediaStreamSource(singStream);
+      singProc = eng.ctx.createScriptProcessor(2048, 1, 1);
+      singSink = eng.ctx.createGain();
+      singSink.gain.value = 0;
+
+      singProc.onaudioprocess = (ev) => {
+        if (!singRecording) return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        singChunks.push(new Float32Array(ch));
+      };
+      singSource.connect(singProc);
+      singProc.connect(singSink);
+      singSink.connect(eng.ctx.destination);
+
+      if (!state.playing) togglePlay();
+      btn.textContent = 'Stopp opptak';
+
+      // Crisp 4-beat count-in at current BPM!
+      const beatMs = Math.round((60 / state.bpm) * 1000);
+      const totalRecMs = beatMs * 16; // Exact 4 bars!
+      let count = 4;
+      const runCount = () => {
+        if (!singStream) return;
+        if (count > 0) {
+          flashStage(`SYNG OM ${count}…`);
+          showVoiceStatus(`<span class="rec-dot"></span> Gjør deg klar — opptak starter om ${count}…`);
+          count--;
+          singCountTimer = setTimeout(runCount, beatMs);
+        } else {
+          singCountTimer = null;
+          singRecording = true;
+          flashStage('SYNG NÅ! (4 TAKTER)');
+          showVoiceStatus('<span class="rec-dot"></span> Syng melodien din nå (4 takter — eller trykk Stopp etter 2 takter)…');
+          singStopTimer = setTimeout(() => {
+            if (singRecording) toggleSingVocal();
+          }, totalRecMs + 90);
+        }
+      };
+      runCount();
+    } catch (e) {
+      stopSingGraph();
+      showVoiceStatus('Kunne ikke starte vokalopptak (' + String(e.name || e.message || e) + '). Gi Safari mikrofontillatelse.', true);
+    }
+  }
+
+  async function convertVocalToAi() {
+    if (!rawVocalWavBlob) {
+      showVoiceStatus('Syng inn en vokal først (trykk Syng vokal), så gjør AI den om til kvinnevokal!', true);
+      return;
+    }
+    const proxyBase = getEffectiveProxyBase();
+    const hasServerKey = !!(proxyBase && serverHasEleven);
+    if (!state.elevenKey && !hasServerKey) {
+      switchTab('export');
+      showVoiceStatus('Lim inn en ElevenLabs API-nøkkel (eller koble til Studio-proxy) under Lagre & Del for ekte AI-kvinnevokal!', true);
+      return;
+    }
+
+    const btn = document.getElementById('convertAiVocalBtn');
+    const voiceId = state.aiVoiceId || '21m00Tcm4TlvDq8ikWAM';
+    const voiceObj = state.aiVoices.find(v => v.id === voiceId);
+    const voiceName = voiceObj ? voiceObj.name.split('—')[0].trim() : 'AI Kvinne';
+
+    btn.disabled = true;
+    btn.textContent = 'Genererer…';
+    flashStage('AI GENERERER VOKAL…');
+    showVoiceStatus(`<span class="rec-dot"></span> Gjør stemmen din om til ${voiceName} via ElevenLabs Speech-to-Speech…`);
+
+    try {
+      const formData = new FormData();
+      formData.append('audio', rawVocalWavBlob, 'sung-vocal.wav');
+      formData.append('model_id', 'eleven_multilingual_sts_v2');
+      formData.append('voice_settings', JSON.stringify({
+        stability: 0.42,
+        similarity_boost: 0.84,
+        style: 0.35,
+        use_speaker_boost: true
+      }));
+
+      const useProxy = !!(proxyBase && (state.proxyUrl || serverHasEleven));
+      const url = useProxy
+        ? `${proxyBase}/api/elevenlabs/sts/${encodeURIComponent(voiceId)}`
+        : `https://api.elevenlabs.io/v1/speech-to-speech/${encodeURIComponent(voiceId)}`;
+
+      const headers = {};
+      if (state.elevenKey) headers['xi-api-key'] = state.elevenKey;
+
+      const res = await fetch(url, { method: 'POST', headers, body: formData });
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+      }
+      const arrBuf = await res.arrayBuffer();
+      const eng = ensureAudio();
+      const decoded = await eng.ctx.decodeAudioData(arrBuf.slice(0));
+
+      activeVocalBuffer = decoded;
+      state.vocalIsAi = true;
+      state.vocalLabel = `${voiceName} (AI)`;
+      state.tracks.aiVocal.on = true;
+      state.tracks.aiVocal.mode = 'diva';
+      vocalWavePeaks = computeWaveformPeaks(decoded, 64);
+
+      document.getElementById('vocalStudioBadge').textContent = `AI: ${voiceName}`;
+      document.getElementById('vocalStudioInfo').textContent = `Studio kvinnevokal aktiv · ${state.vocalBars} takter loop`;
+      drawVocalWaveform();
+      renderTracksGrid();
+      flashStage(`${voiceName.toUpperCase()} LIVE!`);
+      showVoiceStatus(`Ferdig! ${voiceName} synger nå melodien din live i takt med disco-beatet!`);
+      logJson('vocal.ai_converted', { engine: 'elevenlabs_sts', voice: voiceName, voiceId, bars: state.vocalBars });
+      if (!state.playing) togglePlay();
+    } catch (err) {
+      const msg = String(err.message || err);
+      const isCors = /failed to fetch|load failed|networkerror|cors/i.test(msg);
+      showVoiceStatus(
+        isCors
+          ? 'Nettleseren blokkerte direkte ElevenLabs-kall (CORS). Kjør Studio-serveren (server.js) eller legg inn din gratis Cloudflare Worker proxy-URL under Lagre & Del!'
+          : 'AI-vokal feilet: ' + msg,
+        true
+      );
+      logJson('vocal.ai_error', { error: msg, corsLikely: isCors });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Gjør til kvinnevokal (AI)';
+    }
+  }
+
+  async function fetchElevenVoices() {
+    const proxyBase = getEffectiveProxyBase();
+    if (!state.elevenKey && !(proxyBase && serverHasEleven)) {
+      showVoiceStatus('Legg inn ElevenLabs API-nøkkel først.', true);
+      return;
+    }
+    try {
+      const useProxy = !!(proxyBase && (state.proxyUrl || serverHasEleven));
+      const url = useProxy ? `${proxyBase}/api/elevenlabs/voices` : 'https://api.elevenlabs.io/v1/voices';
+      const headers = state.elevenKey ? { 'xi-api-key': state.elevenKey } : {};
+      const res = await fetch(url, { headers });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (Array.isArray(data.voices) && data.voices.length) {
+        // Put female voices first for disco diva workflow!
+        const sorted = [...data.voices].sort((a, b) => {
+          const af = (a.labels?.gender || '').toLowerCase() === 'female' ? 0 : 1;
+          const bf = (b.labels?.gender || '').toLowerCase() === 'female' ? 0 : 1;
+          return af - bf;
+        });
+        state.aiVoices = sorted.slice(0, 30).map(v => ({
+          id: v.voice_id,
+          name: `${v.name}${v.labels?.gender ? ' (' + v.labels.gender + ')' : ''}`
+        }));
+        if (!state.aiVoices.some(v => v.id === state.aiVoiceId)) state.aiVoiceId = state.aiVoices[0].id;
+        renderVoiceSelect();
+        showVoiceStatus(`Hentet ${state.aiVoices.length} stemmer fra ElevenLabs!`);
+      }
+    } catch (err) {
+      showVoiceStatus('Kunne ikke hente stemmeliste (' + String(err.message || err) + '). Standard kvinnestemmer er fortsatt klare!', true);
+    }
+  }
+
+  async function probeStudioServer() {
+    const base = getEffectiveProxyBase();
+    if (!base) return;
+    try {
+      const res = await fetch(`${base}/api/health`);
+      if (!res.ok) return;
+      const info = await res.json();
+      if (info && info.ok) {
+        serverHasEleven = !!info.hasElevenLabs;
+        serverHasGemini = !!info.hasGemini;
+        renderVoiceSelect();
+        syncSlidersUI();
+        logJson('studio.server_connected', { base, hasElevenLabs: serverHasEleven, hasGemini: serverHasGemini });
+      }
+    } catch (e) {}
   }
 
   function generateDemoRiff() {
@@ -3435,6 +4043,30 @@
     // 3D Rotating Mirrorball + Volumetric Disco Beams
     drawMirrorball(w, h, theme, kickEnergy);
 
+    // 3D Glowing AI Vocal Energy Ribbon across the stage when your sung/AI vocal is active!
+    if (activeVocalBuffer && state.tracks.aiVocal && state.tracks.aiVocal.on && vocalWavePeaks.length) {
+      vocalEnergy = Math.max(vocalEnergy * 0.88, trackMeters.aiVocal || 0);
+      stageCtx.save();
+      stageCtx.globalCompositeOperation = 'lighter';
+      stageCtx.beginPath();
+      const pts = 48;
+      for (let i = 0; i <= pts; i++) {
+        const u = i / pts;
+        const pIdx = Math.min(vocalWavePeaks.length - 1, Math.floor(u * vocalWavePeaks.length));
+        const amp = (vocalWavePeaks[pIdx] || 0.05) * (18 + vocalEnergy * 34);
+        const x = u * w;
+        const y = h * 0.45 + Math.sin(u * Math.PI * 6 + phase * 3.2) * amp;
+        if (i === 0) stageCtx.moveTo(x, y);
+        else stageCtx.lineTo(x, y);
+      }
+      stageCtx.strokeStyle = state.vocalIsAi ? '#fbbf24' : '#ff4fd8';
+      stageCtx.lineWidth = 2 + vocalEnergy * 2.5;
+      stageCtx.globalAlpha = 0.45 + vocalEnergy * 0.48;
+      stageCtx.stroke();
+      stageCtx.restore();
+      drawVocalWaveform();
+    }
+
     // Drop Shockwave Ring
     if (shockwave > 0.05) {
       stageCtx.save();
@@ -3725,7 +4357,8 @@
     document.getElementById('valMaster').textContent = Math.round(state.masterVol * 100) + '%';
     document.getElementById('hudFilter').textContent = `Filter ${Math.round(state.filterCutoff)} Hz · Rom ${Math.round(state.spaceAmt * 100)}%`;
     document.querySelectorAll('#styleRow .vibe-pill').forEach(b => b.classList.toggle('active', b.dataset.style === state.styleId));
-    document.getElementById('aiModeBadge').textContent = state.apiKey ? 'Gemini API klar' : 'Lokal parser aktiv';
+    document.getElementById('aiModeBadge').textContent = (state.apiKey || serverHasGemini) ? 'Gemini AI aktiv' : 'Lokal parser aktiv';
+    renderVoiceSelect();
   }
 
   function renderAllUI() {
@@ -3890,6 +4523,52 @@
     renderJsonLog();
   });
 
+  document.getElementById('singVocalBtn').addEventListener('click', toggleSingVocal);
+  document.getElementById('convertAiVocalBtn').addEventListener('click', convertVocalToAi);
+  document.getElementById('clearVocalTakeBtn').addEventListener('click', () => {
+    rawVocalBuffer = null;
+    rawVocalWavBlob = null;
+    activeVocalBuffer = null;
+    vocalWavePeaks = [];
+    state.vocalIsAi = false;
+    state.vocalLabel = '';
+    document.getElementById('vocalStudioBadge').textContent = 'Vokalstudio';
+    document.getElementById('vocalStudioInfo').textContent = 'Opptak slettet — trykk Syng vokal';
+    drawVocalWaveform();
+    flashStage('VOKAL SLETTET');
+  });
+  document.getElementById('aiVoiceSelect').addEventListener('change', (e) => {
+    state.aiVoiceId = e.target.value;
+    try { localStorage.setItem('disco_studio_voice_id', state.aiVoiceId); } catch (err) {}
+    if (rawVocalWavBlob && (state.elevenKey || (getEffectiveProxyBase() && serverHasEleven))) {
+      convertVocalToAi();
+    }
+  });
+
+  if (state.elevenKey) document.getElementById('elevenKeyInput').value = state.elevenKey;
+  if (state.proxyUrl) document.getElementById('proxyUrlInput').value = state.proxyUrl;
+  document.getElementById('saveElevenBtn').addEventListener('click', () => {
+    state.elevenKey = document.getElementById('elevenKeyInput').value.trim();
+    try { localStorage.setItem('disco_studio_eleven_key', state.elevenKey); } catch (e) {}
+    renderVoiceSelect();
+    toast(state.elevenKey ? 'ElevenLabs-nøkkel lagret lokalt!' : 'ElevenLabs-nøkkel fjernet');
+  });
+  document.getElementById('clearElevenBtn').addEventListener('click', () => {
+    state.elevenKey = '';
+    document.getElementById('elevenKeyInput').value = '';
+    try { localStorage.removeItem('disco_studio_eleven_key'); } catch (e) {}
+    renderVoiceSelect();
+    toast('ElevenLabs-nøkkel fjernet');
+  });
+  document.getElementById('loadVoicesBtn').addEventListener('click', fetchElevenVoices);
+  document.getElementById('saveProxyBtn').addEventListener('click', () => {
+    state.proxyUrl = document.getElementById('proxyUrlInput').value.trim().replace(/\/+$/, '');
+    try { localStorage.setItem('disco_studio_proxy_url', state.proxyUrl); } catch (e) {}
+    probeStudioServer();
+    renderVoiceSelect();
+    toast(state.proxyUrl ? 'Studio-proxy lagret!' : 'Proxy fjernet');
+  });
+
   if (state.apiKey) document.getElementById('apiKeyInput').value = state.apiKey;
   document.getElementById('saveKeyBtn').addEventListener('click', () => {
     state.apiKey = document.getElementById('apiKeyInput').value.trim();
@@ -3931,9 +4610,12 @@
   // Init
   setupSpeechUI();
   renderAllUI();
+  renderVoiceSelect();
+  drawVocalWaveform();
   resizeCanvas();
+  probeStudioServer();
   logJson('session.init', {
-    app: 'Disco Studio 2.0',
+    app: 'Disco Studio 3.0',
     key: state.keyId,
     bpm: state.bpm,
     tracks: Object.keys(state.tracks).length
