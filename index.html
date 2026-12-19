@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Disco Studio 2.0</title>
+<title>Disco Studio 2.1</title>
 <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -472,7 +472,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 class="text-base font-extrabold tracking-tight truncate-text">Disco Studio</h1>
-          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">2.0</span>
+          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">2.1</span>
         </div>
       </div>
     </div>
@@ -546,10 +546,11 @@
       <button type="button" id="voiceLangBtn" class="pill-btn shrink-0" title="Bytt talespråk (norsk/engelsk)">NO</button>
       <button type="button" id="humBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#f43f5e,#ff4fd8);color:#fff;">Nynn</button>
       <form id="cmdForm" class="flex flex-1 min-w-[160px] gap-1.5">
-        <input id="cmdInput" type="text" placeholder="Skriv el. snakk: «orgel og gitar», «126 bpm», «Dm7 til F»…" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <input id="cmdInput" aria-label="Livekommando" type="text" placeholder="Prøv «mer bass og mindre romklang»" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
         <button type="submit" class="rounded-xl px-3 py-2 text-xs font-bold border-0 bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0">Kjør</button>
       </form>
     </div>
+    <p id="commandFeedback" role="status" aria-live="polite" class="text-xs text-[var(--foreground)]"></p>
     <div id="voiceStatusBar" class="hidden rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] flex items-center justify-between gap-2">
       <span id="voiceStatusText" class="text-[var(--foreground)] font-semibold"></span>
       <button type="button" id="voiceStatusClose" class="text-xs text-[var(--muted-foreground)] bg-transparent border-0 cursor-pointer">✕</button>
@@ -564,6 +565,9 @@
       </div>
     </div>
     <div class="h-strip" id="quickCmdRow">
+      <button type="button" class="pill-btn shrink-0" data-cmd="Gjør det minimalistisk">Minimalistisk</button>
+      <button type="button" class="pill-btn shrink-0" data-cmd="Mer energi">Mer energi</button>
+      <button type="button" class="pill-btn shrink-0" data-cmd="Mer bass">Bass +</button>
       <button type="button" class="pill-btn shrink-0" data-cmd="Bytt til Leslie orgel">Leslie-orgel</button>
       <button type="button" class="pill-btn shrink-0" data-cmd="House piano">M1-piano</button>
       <button type="button" class="pill-btn shrink-0" data-cmd="Legg på gitar">Funk-gitar</button>
@@ -811,6 +815,14 @@
   ];
 
   const PATTERN_PRESETS = {
+    sparse: {
+      kick:       [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+      clap:       [0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0],
+      hat:        [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+      openHat:    [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+      tambourine: [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,1,0],
+      bass:       [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0]
+    },
     disco: {
       kick:       [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
       clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
@@ -1866,7 +1878,7 @@
   function syncAllAudioParams() {
     if (!engine) return;
     const t = engine.ctx.currentTime;
-    const targetVol = duckedForMic ? state.masterVol * 0.22 : state.masterVol;
+    const targetVol = duckedForMic ? state.masterVol * 0.14 : state.masterVol;
     engine.masterGain.gain.setTargetAtTime(targetVol, t, 0.03);
     if (state.macro !== 'build' && state.macro !== 'break') {
       engine.masterFilter.frequency.setTargetAtTime(state.filterCutoff, t, 0.03);
@@ -1921,7 +1933,7 @@
     }
 
     // Drums
-    if (state.tracks.drums.on && !inBreak) {
+    if ((state.tracks.drums.on && state.tracks.drums.vol > 0) && !inBreak) {
       const v = state.tracks.drums.vol;
       const mode = state.tracks.drums.mode;
       if (state.patterns.kick[step] && !inBuild) {
@@ -1950,7 +1962,7 @@
     }
 
     // Tambourine
-    if (state.tracks.tambourine.on && !inBreak) {
+    if ((state.tracks.tambourine.on && state.tracks.tambourine.vol > 0) && !inBreak) {
       const tv = state.tracks.tambourine.vol;
       const tm = state.tracks.tambourine.mode;
       if (tm === 'fast') {
@@ -1963,14 +1975,14 @@
     }
 
     // Bass
-    if (state.tracks.bass.on && !inBreak && !inBuild && state.patterns.bass[step]) {
+    if ((state.tracks.bass.on && state.tracks.bass.vol > 0) && !inBreak && !inBuild && state.patterns.bass[step]) {
       const bm = getBassMidiForStep(chord, step, bar);
       targetEngine.playBass(when, bm, state.tracks.bass.vol, stepDur * 1.45, state.tracks.bass.mode);
       hits.bass = 0.95;
     }
 
     // Chords
-    if (state.tracks.chords.on) {
+    if ((state.tracks.chords.on && state.tracks.chords.vol > 0)) {
       const mode = state.tracks.chords.mode;
       if (getChordHits(mode).includes(step)) {
         const durMult = mode === 'organ' ? 3.2 : mode === 'rhodes' ? 2.8 : 2.1;
@@ -1980,7 +1992,7 @@
     }
 
     // Funk Guitar / Strings
-    if (state.tracks.texture.on) {
+    if ((state.tracks.texture.on && state.tracks.texture.vol > 0)) {
       const mode = state.tracks.texture.mode;
       const tv = state.tracks.texture.vol;
       if ((mode === 'guitar' || mode === 'both') && [2, 3, 6, 10, 11, 14].includes(step)) {
@@ -1994,7 +2006,7 @@
     }
 
     // Arpeggiator
-    if (state.tracks.arp.on) {
+    if ((state.tracks.arp.on && state.tracks.arp.vol > 0)) {
       const notes = chord.midis;
       const mode = state.tracks.arp.mode;
       let idx = 0;
@@ -2014,13 +2026,13 @@
     }
 
     // Vocal Chop
-    if (state.tracks.vocal.on && !inBuild && [0, 6, 10, 14].includes(step)) {
+    if ((state.tracks.vocal.on && state.tracks.vocal.vol > 0) && !inBuild && [0, 6, 10, 14].includes(step)) {
       targetEngine.playVocalChop(when, chord.midis, state.tracks.vocal.vol, stepDur * 1.9, step, state.tracks.vocal.mode);
       hits.vocal = 0.9;
     }
 
     // Topline Lead (32-step 2-bar loop, auto-transposed to current key!)
-    if (state.tracks.lead.on && state.topline.length > 0) {
+    if ((state.tracks.lead.on && state.tracks.lead.vol > 0) && state.topline.length > 0) {
       const slot = (bar % 2) * 16 + step;
       state.topline.forEach(n => {
         if (n.step === slot) {
@@ -2089,6 +2101,12 @@
       return;
     }
 
+    if (fallbackBlobUrl || backupRendering) {
+      backupRevision++;
+      backupRendering = false;
+      document.getElementById('fallbackAudio').pause();
+      document.getElementById('audioBackupBtn').textContent = 'Lyd-backup';
+    }
     state.playing = true;
     schedStep = 0;
     schedBar = 0;
@@ -2124,8 +2142,9 @@
   };
 
   function applyStyle(styleId, fromVoice = false) {
-    if (!STYLE_LABELS[styleId]) return;
+    if (!Object.hasOwn(STYLE_LABELS, styleId)) return;
     state.styleId = styleId;
+    state.pendingDrop = false;
     state.macro = null;
     if (styleId === 'disco') {
       state.bpm = 122; state.swing = 0.16; state.sidechain = 0.68; state.filterCutoff = 13500; state.spaceAmt = 0.30;
@@ -2180,183 +2199,276 @@
     });
   }
 
-  // ---- SMART COMMAND PARSER (WORD-BOUNDARY FIXED, NORWEGIAN + ENGLISH) ----
-  function applyIntentObject(intent, rawText) {
-    if (!intent || typeof intent !== 'object') return false;
-    let changed = false;
-    let flashLabel = '';
+  // Local and optional AI commands use the same mixer operations.
+  const MAX_TRACK_VOL = 1.6;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const normalized = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/g, 'o');
+  const SCENES = {
+    minimal: { bpm: 106, filterCutoff: 1500, spaceAmt: 0.14, swing: 0.06, sidechain: 0.35, pattern: 'sparse',
+      active: ['drums', 'bass'], modes: { drums: '909', bass: 'moog' } },
+    funk: { bpm: 118, filterCutoff: 10800, spaceAmt: 0.26, swing: 0.30, sidechain: 0.48, pattern: 'funk',
+      active: ['drums', 'bass', 'chords', 'texture', 'tambourine'], modes: { drums: 'funk', bass: 'slap', chords: 'rhodes', texture: 'guitar', tambourine: 'groove' } },
+    chill: { bpm: 108, filterCutoff: 3000, spaceAmt: 0.58, swing: 0.22, sidechain: 0.28, pattern: 'sparse',
+      active: ['drums', 'bass', 'chords', 'texture'], modes: { drums: 'funk', bass: 'moog', chords: 'rhodes', texture: 'strings' } },
+    peak: { bpm: 134, filterCutoff: 14500, spaceAmt: 0.32, swing: 0.10, sidechain: 0.82, pattern: 'funk',
+      active: ['drums', 'bass', 'chords', 'texture', 'tambourine', 'arp', 'vocal', 'lead'],
+      modes: { drums: 'club', bass: 'slap', chords: 'piano', texture: 'both', tambourine: 'fast' } }
+  };
 
-    if (intent.style && STYLE_LABELS[intent.style]) {
-      applyStyle(intent.style, true);
-      return true;
+  function applyScene(scene) {
+    for (const field of ['bpm', 'filterCutoff', 'spaceAmt', 'swing', 'sidechain']) state[field] = scene[field];
+    state.patterns = deepClone(PATTERN_PRESETS[scene.pattern]);
+    for (const [id, track] of Object.entries(state.tracks)) {
+      track.on = scene.active.includes(id);
+      if (scene.modes[id]) track.mode = scene.modes[id];
     }
-    if (intent.bpm) {
-      const b = Math.max(100, Math.min(140, Math.round(Number(intent.bpm))));
-      if (!isNaN(b)) { state.bpm = b; changed = true; flashLabel = b + ' BPM'; }
-    }
-    if (intent.key && KEYS.some(k => k.id.toLowerCase() === String(intent.key).toLowerCase())) {
-      state.keyId = KEYS.find(k => k.id.toLowerCase() === String(intent.key).toLowerCase()).id;
-      state.activeChordName = getBarChord(state.currentBar).name;
-      changed = true;
-      flashLabel = state.keyId;
-    }
-    if (intent.prog && PROGRESSIONS[intent.prog]) {
-      state.progId = intent.prog;
-      state.activeChordName = getBarChord(state.currentBar).name;
-      changed = true;
-      flashLabel = PROGRESSIONS[intent.prog].name;
-    }
-    if (Array.isArray(intent.tracks)) {
-      intent.tracks.forEach(item => {
-        const tr = state.tracks[item.id];
-        if (!tr) return;
-        if (typeof item.on === 'boolean') tr.on = item.on;
-        if (item.mode && tr.modes.some(([mId]) => mId === item.mode)) tr.mode = item.mode;
-        if (typeof item.vol === 'number') tr.vol = Math.max(0, Math.min(1, item.vol));
-        changed = true;
-        if (!flashLabel) flashLabel = tr.label + (tr.on ? ' PÅ' : ' AV');
-      });
-    }
-    if (typeof intent.filterCutoff === 'number') {
-      state.filterCutoff = Math.max(260, Math.min(16000, intent.filterCutoff));
-      changed = true;
-      flashLabel = state.filterCutoff < 1500 ? 'MØRKT FILTER' : 'ÅPENT FILTER';
-    }
-    if (intent.macro) { triggerMacro(intent.macro); changed = true; }
-    if (intent.clearLead) { state.topline = []; changed = true; flashLabel = 'MELODI TØMT'; }
-    if (intent.newRiff) { generateDemoRiff(); changed = true; }
-
-    if (changed) {
-      syncAllAudioParams();
-      renderAllUI();
-      if (flashLabel) flashStage(flashLabel);
-      logJson('voice.prompt', { transcript: rawText, intent });
-    }
-    return changed;
+    state.macro = null;
+    state.pendingDrop = false;
+    updateMacroUI();
   }
 
+  function mixSnapshot() {
+    return {
+      bpm: state.bpm, key: state.keyId, prog: state.progId, style: state.styleId,
+      filter: state.filterCutoff, space: state.spaceAmt, swing: state.swing, sidechain: state.sidechain,
+      rhythm: JSON.stringify(state.patterns), melody: JSON.stringify(state.topline),
+      tracks: Object.fromEntries(Object.entries(state.tracks).map(([id, t]) => [id, { on: t.on, mode: t.mode, vol: t.vol }]))
+    };
+  }
+
+  function mixChanges(before, after) {
+    const changes = [];
+    const pct = v => Math.round(v * 100) + '%';
+    for (const [key, format] of Object.entries({
+      style: v => STYLE_LABELS[v], bpm: v => v + ' BPM', key: v => v, prog: v => PROGRESSIONS[v].name,
+      filter: v => 'Filter ' + v + ' Hz', space: v => 'Rom ' + pct(v),
+      swing: v => 'Swing ' + pct(v), sidechain: v => 'Sidechain ' + pct(v),
+      rhythm: () => 'Nytt rytmemønster', melody: () => state.topline.length ? 'Ny melodi' : 'Melodi tømt'
+    })) {
+      if (before[key] !== after[key]) changes.push(format(after[key]));
+    }
+    for (const [id, t] of Object.entries(after.tracks)) {
+      const was = before.tracks[id];
+      const parts = [];
+      if (was.on !== t.on) parts.push(t.on ? 'på' : 'av');
+      if (was.mode !== t.mode) parts.push(state.tracks[id].modes.find(([m]) => m === t.mode)[1]);
+      if (was.vol !== t.vol) parts.push(pct(was.vol) + ' → ' + pct(t.vol));
+      if (parts.length) changes.push(state.tracks[id].label + ' ' + parts.join(' '));
+    }
+    return changes;
+  }
+
+  function applyIntentObject(intent, rawText, unknown = []) {
+    if (!intent || typeof intent !== 'object') return false;
+    const before = mixSnapshot();
+    let recognized = false;
+    if (Object.hasOwn(STYLE_LABELS, intent.style)) { applyStyle(intent.style, true); recognized = true; }
+    if (Object.hasOwn(SCENES, intent.scene)) { applyScene(SCENES[intent.scene]); recognized = true; }
+    for (const [field, lo, hi] of [['bpm',100,140], ['filterCutoff',260,16000], ['swing',0,0.32], ['spaceAmt',0,0.85], ['sidechain',0,1]]) {
+      const delta = intent[field + 'Delta'];
+      const v = Number.isFinite(intent[field]) ? intent[field] : Number.isFinite(delta) ? state[field] + delta : null;
+      if (v === null) continue;
+      state[field] = clamp(field === 'bpm' || field === 'filterCutoff' ? Math.round(v) : v, lo, hi);
+      recognized = true;
+    }
+    const key = KEYS.find(k => k.id.toLowerCase() === String(intent.key).toLowerCase());
+    if (key) { state.keyId = key.id; recognized = true; }
+    if (Object.hasOwn(PROGRESSIONS, intent.prog)) { state.progId = intent.prog; recognized = true; }
+    if (Array.isArray(intent.solo) && intent.solo.length && intent.solo.every(id => Object.hasOwn(state.tracks, id))) {
+      for (const [id, tr] of Object.entries(state.tracks)) tr.on = intent.solo.includes(id);
+      recognized = true;
+    }
+    for (const item of Array.isArray(intent.tracks) ? intent.tracks : []) {
+      if (!item || !Object.hasOwn(state.tracks, item.id)) continue;
+      const tr = state.tracks[item.id];
+      if (item.id === 'texture' && ['guitar','strings'].includes(item.layer)) {
+        const other = item.layer === 'guitar' ? 'strings' : 'guitar';
+        const keepOther = tr.on && (tr.mode === other || tr.mode === 'both');
+        if (item.on) tr.mode = keepOther ? 'both' : item.layer;
+        else if (keepOther) tr.mode = other;
+        tr.on = item.on || keepOther;
+        recognized = true;
+      } else if (typeof item.on === 'boolean') { tr.on = item.on; recognized = true; }
+      if (tr.modes.some(([id]) => id === item.mode)) { tr.mode = item.mode; recognized = true; }
+      if (Number.isFinite(item.vol) || Number.isFinite(item.volDelta)) {
+        tr.vol = clamp(Number.isFinite(item.vol) ? item.vol : tr.vol + item.volDelta, 0, MAX_TRACK_VOL);
+        recognized = true;
+      }
+    }
+    if (intent.newRiff === true) { generateDemoRiff(); recognized = true; }
+    if (intent.clearLead === true) { state.topline = []; recognized = true; }
+    const macro = ['build','drop','break'].includes(intent.macro) && intent.macro;
+    if (macro) {
+      triggerMacro(macro);
+      recognized = true;
+    }
+    if (!recognized) return false;
+
+    state.activeChordName = getBarChord(state.currentBar).name;
+    const changes = mixChanges(before, mixSnapshot());
+    if (macro) changes.push({ build: 'Bygg opp', drop: 'Drop', break: 'Break' }[macro]);
+    const playingBackup = fallbackBlobUrl && !document.getElementById('fallbackAudio').paused;
+    if (changes.length) {
+      syncAllAudioParams();
+      renderAllUI();
+      flashStage(changes[0]);
+      if ((fallbackBlobUrl || backupRendering) && !state.playing) refreshBackup();
+    }
+    const message = changes.length ? changes.join(' · ') : 'Miksen har allerede disse innstillingene.';
+    document.getElementById('commandFeedback').textContent = message
+      + (unknown.length ? ' · Ukjent del: «' + unknown.join('», «') + '».' : '')
+      + (changes.length && !state.playing && !playingBackup && !backupRendering ? ' · Trykk Spill for å høre.' : '');
+    logJson('voice.prompt', { transcript: rawText, intent, changes, unknown });
+    return true;
+  }
+
+  const TRACK_WORDS = {
+    drums: /\b(?:drums?|tromm(?:e|er|ene|a)|kick|beat|trommesett)\b/,
+    tambourine: /\b(?:tambourine|tamburin(?:en)?|shaker)\b/,
+    bass: /\b(?:bass(?:en|linje[n]?)?|bassline)\b/,
+    chords: /\b(?:organ|orgel(?:et)?|leslie|hammond|piano(?:et)?|m1|rhodes|chords?|akkord(?:er|ene)?|synth)\b/,
+    texture: /\b(?:guitar|gitar(?:en)?|strings?|strenger?|stryk(?:ere|erne)?)\b/,
+    arp: /\b(?:arp|arpeggio|arpeggiator(?:en)?)\b/,
+    vocal: /\b(?:vocals?|vokal(?:en|er|chop)?|stemme[n]?)\b/,
+    lead: /\b(?:flute|floyte|pluck|melodi(?:en)?|melody|lead|topline)\b/
+  };
+  const MODE_WORDS = {
+    drums: { club: /\b(?:heavy|tung[e]?|tyngre|klubb|club)\b/, funk: /\bfunk(?:y)?\b/, '909': /\b909\b/ },
+    bass: { acid: /\bacid\b/, slap: /\b(?:slap|funky)\b/, moog: /\b(?:moog|dyp(?:ere)?|tyngre|deep(?:er)?)\b/, octave: /\b(?:oktav|octave)\b/ },
+    chords: { rhodes: /\b(?:rhodes|el[- ]piano)\b/, organ: /\b(?:organ|orgel(?:et)?|leslie|hammond)\b/, piano: /\b(?:piano(?:et)?|m1)\b/, synth: /\bsynth\b/ },
+    tambourine: { shaker: /\bshaker\b/, fast: /\b16\b/ },
+    lead: { flute: /\b(?:flute|floyte)\b/, pluck: /\bpluck\b/, synth: /\bsynth\b/ }
+  };
+  const STYLE_WORDS = {
+    studio54: /\bstudio ?54\b/, french: /\b(?:french|fransk)\b/, nudisco: /\b(?:nu[- ]?disco|soulful|funky disco)\b/,
+    piano90: /\b(?:90s|90[- ]tall(?:s)?)\b/, disco: /\bdisco (?:house|vibe)\b/
+  };
+  const SCENE_WORDS = {
+    funk: /\b(?:groovy|funky|mer groove|more groove)\b/,
+    minimal: /\b(?:minimal(?:istisk|ist)?|strippet|stripped|sparse)\b/,
+    chill: /\b(?:chill|laid[- ]back|laidback|rolig(?:ere)?|mindre (?:energi|energisk|intens)|less (?:energy|intense)|avslappet|lounge)\b/,
+    peak: /\b(?:energisk|energifylt|energetic|intens(?:t|ere)?|mer (?:energi|trykk|trokk|driv)|(?:more|high) energy|peak[- ]time)\b/
+  };
+
   function parseLocalCommand(raw) {
-    const s = raw.toLowerCase().trim();
-    const tracks = [];
-    let matched = false;
-    const intent = { action: 'compose.update' };
-
-    // Tempo
-    const bpmMatch = s.match(/(\d{3})\s*bpm|tempo\s*(?:til\s*)?(\d{3})|\b(\d{3})\b/);
-    if (bpmMatch) {
-      const val = Number(bpmMatch[1] || bpmMatch[2] || bpmMatch[3]);
-      if (val >= 90 && val <= 150) { intent.bpm = val; matched = true; }
+    const intent = { action: 'compose.update', tracks: [] };
+    const unknown = [];
+    let previousAction = null;
+    let soloList = false;
+    const clauses = normalized(raw).split(/\s*(?:[,;.!?]+|\b(?:og|and|men|but|deretter|then)\b|(?=\b(?:uten|without|med|with)\s))\s*/).filter(Boolean);
+    for (const clause of clauses) {
+      let s = clause;
+      let understood = false;
+      for (const [key, words] of [['style',STYLE_WORDS], ['scene',SCENE_WORDS]]) {
+        const entry = Object.entries(words).find(([,re]) => re.test(s));
+        if (!entry) continue;
+        // "Funky bass" changes the bass sound, while "funky" arranges the whole band.
+        if (entry[0] === 'funk' && Object.values(TRACK_WORDS).some(re => re.test(s))) continue;
+        intent[key] = entry[0];
+        s = s.replace(entry[1], ' ');
+        understood = true;
+      }
+      const tempo = s.match(/\b(\d{2,3})\s*bpm\b|\btempo\s*(?:til |to )?(\d{2,3})\b|^\s*(\d{3})\s*$/);
+      if (tempo) { intent.bpm = Number(tempo[1] || tempo[2] || tempo[3]); understood = true; }
+      if (/\b(?:raskere|fortere|faster|opp tempo|tempo opp)\b/.test(s)) { intent.bpmDelta = 8; understood = true; }
+      if (/\b(?:saktere|tregere|slower|ned tempo|tempo ned)\b/.test(s)) { intent.bpmDelta = -8; understood = true; }
+      const key = s.match(/\b([dagfec])(?:[- ](?:minor|moll)|m7?)\b/);
+      if (key) { intent.key = key[1].toUpperCase() + 'm'; understood = true; }
+      if (/\b(?:dm7|d minor 7|d moll 7)\s*(?:til|into|to|→)\s*f\b/.test(s)) { intent.prog = 'video'; understood = true; }
+      for (const [field, re, step] of [
+        ['spaceAmt', /\b(?:rom(?:klang)?|reverb|ekko|echo|space)\b/, 0.25],
+        ['swing', /\b(?:swing|sving)\b/, 0.10], ['sidechain', /\b(?:sidechain|pumping)\b/, 0.25]
+      ]) {
+        if (!re.test(s)) continue;
+        const value = s.match(/(\d+)\s*%/);
+        if (value) intent[field] = Number(value[1]) / 100;
+        else if (/\b(?:uten|without|av|off)\b/.test(s)) intent[field] = 0;
+        else intent[field + 'Delta'] = /\b(?:mindre|less|ned)\b/.test(s) ? -step : step;
+        understood = true;
+      }
+      if (/\b(?:mork(?:t|ere)?|filter ned|dark(?:er)?|lukk filter(?:et)?)\b/.test(s)) { intent.filterCutoff = 820; understood = true; }
+      if (/\b(?:lys(?:t|ere)?|filter opp|apne filter(?:et)?|open filter|bright(?:er)?)\b/.test(s)) { intent.filterCutoff = 14000; understood = true; }
+      const macro = s.match(/\b(drop|build|bygg|riser|break|breakdown|pause)\b/);
+      if (macro) { intent.macro = /^(build|bygg|riser)$/.test(macro[1]) ? 'build' : macro[1] === 'drop' ? 'drop' : 'break'; understood = true; }
+      if (/\b(?:riff|ny melodi|new melody)\b/.test(s)) { intent.newRiff = true; understood = true; }
+      const ids = Object.keys(TRACK_WORDS).filter(id => TRACK_WORDS[id].test(s));
+      const off = /\b(?:av|off|fjern|ta (?:bort|vekk|ut)|mute|remove|uten|without|stopp|ingen|no)\b/.test(s);
+      const add = /\b(?:legg|add|pa|on|med|with|unmute|bytt|switch)\b/.test(s);
+      const more = /\b(?:mer|mere|more|louder|hoyere|opp|ok)\b/.test(s);
+      const less = /\b(?:mindre|less|quieter|lavere|senk|ned|demp)\b/.test(s);
+      const explicitLevel = s.match(/(\d+)\s*%/);
+      let action = previousAction;
+      if (off) action = 'off';
+      else if (less) action = 'less';
+      else if (more) action = 'more';
+      else if (add || /\b(?:bare|berre|kun|solo|only)\b/.test(s)) action = 'on';
+      if (/\b(?:bare|berre|kun|solo|only)\b/.test(s) && ids.length) { intent.solo = []; soloList = true; }
+      else if (off || add || more || less || !ids.length) soloList = false;
+      for (const id of ids) {
+        if (id === 'chords' && ids.includes('lead') && /\bsynth\b/.test(s)) continue;
+        if (id === 'lead' && /\b(?:tom|clear)\b/.test(s)) { intent.clearLead = true; understood = true; continue; }
+        if (soloList) intent.solo.push(id);
+        const item = { id };
+        if (action !== 'less' || explicitLevel) item.on = action !== 'off';
+        if (explicitLevel) item.vol = Number(explicitLevel[1]) / 100;
+        else if (action === 'less' || action === 'more') item.volDelta = action === 'more' ? 0.42 : -0.42;
+        const mode = Object.entries(MODE_WORDS[id] || {}).find(([, re]) => re.test(s));
+        if (mode && action !== 'off') item.mode = mode[0];
+        if (id === 'texture' && typeof item.on === 'boolean') {
+          const guitar = /gitar|guitar/.test(s), strings = /stryk|streng|string/.test(s);
+          if (guitar && strings) item.mode = 'both';
+          else if (soloList) item.mode = guitar ? 'guitar' : 'strings';
+          else item.layer = guitar ? 'guitar' : 'strings';
+        }
+        intent.tracks.push(item); understood = true;
+      }
+      previousAction = ids.length ? action : null;
+      if (!understood) unknown.push(clause);
     }
-    if (/\b(raskere|fortere|faster|opp tempo)\b/.test(s)) { intent.bpm = Math.min(140, state.bpm + 4); matched = true; }
-    if (/\b(saktere|roligere|slower|ned tempo)\b/.test(s)) { intent.bpm = Math.max(100, state.bpm - 4); matched = true; }
-
-    // Keys (all 6 supported!)
-    if (/\b(d minor|d moll|dm7|dm)\b/.test(s)) { intent.key = 'Dm'; matched = true; }
-    else if (/\b(a minor|a moll|am7|am)\b/.test(s)) { intent.key = 'Am'; matched = true; }
-    else if (/\b(g minor|g moll|gm7|gm)\b/.test(s)) { intent.key = 'Gm'; matched = true; }
-    else if (/\b(f minor|f moll|fm7|fm)\b/.test(s)) { intent.key = 'Fm'; matched = true; }
-    else if (/\b(e minor|e moll|em7|em)\b/.test(s)) { intent.key = 'Em'; matched = true; }
-    else if (/\b(c minor|c moll|cm7|cm)\b/.test(s)) { intent.key = 'Cm'; matched = true; }
-
-    if (/(into f|til f|dm7.*f)/.test(s)) { intent.prog = 'video'; matched = true; }
-
-    // Full Styles (only if user didn't ask for a single instrument)
-    if (/\b(studio 54|studio54)\b/.test(s)) { applyStyle('studio54', true); return true; }
-    if (/\b(french|fransk)\b/.test(s)) { applyStyle('french', true); return true; }
-    if (/\b(nu disco|nu-disco|nudisco|soulful)\b/.test(s)) { applyStyle('nudisco', true); return true; }
-    if (/\b(90s|90-tall|90 tall)\b/.test(s)) { applyStyle('piano90', true); return true; }
-    if (/\b(disco house|disco vibe)\b/.test(s)) { applyStyle('disco', true); return true; }
-
-    // FIXED: Strict word-boundary negation so "heavy", "have", "flute", "auto" NEVER falsely turn tracks off!
-    const turnOff = /\b(av|skru av|slå av|fjern|ta bort|mute|remove|off|uten|stopp)\b/.test(s);
-
-    if (/\b(organ|orgel|leslie|hammond)\b/.test(s)) {
-      tracks.push({ id: 'chords', on: !turnOff, mode: 'organ' }); matched = true;
-    } else if (/\b(piano|m1)\b/.test(s)) {
-      tracks.push({ id: 'chords', on: !turnOff, mode: 'piano' }); matched = true;
-    } else if (/\b(rhodes|el-piano)\b/.test(s)) {
-      tracks.push({ id: 'chords', on: !turnOff, mode: 'rhodes' }); matched = true;
-    } else if (/\b(chord|chords|akkord|akkorder|synth)\b/.test(s)) {
-      tracks.push({ id: 'chords', on: !turnOff, mode: 'synth' }); matched = true;
-    }
-
-    if (/\b(bass|basslinje|bassline)\b/.test(s)) {
-      const m = /\bacid\b/.test(s) ? 'acid' : /\bslap\b/.test(s) ? 'slap' : /\bmoog\b/.test(s) ? 'moog' : 'octave';
-      tracks.push({ id: 'bass', on: !turnOff, mode: m }); matched = true;
-    }
-    if (/\b(arp|arpeggio|arpeggiator)\b/.test(s)) {
-      tracks.push({ id: 'arp', on: !turnOff }); matched = true;
-    }
-    if (/\b(tambourine|tamburin|shaker)\b/.test(s)) {
-      const m = /\bshaker\b/.test(s) ? 'shaker' : /\b16\b/.test(s) ? 'fast' : 'groove';
-      tracks.push({ id: 'tambourine', on: !turnOff, mode: m }); matched = true;
-    }
-    const wantsGuitar = /\b(guitar|gitar)\b/.test(s);
-    const wantsStrings = /\b(string|strings|streng|strenger|stryk|strykere)\b/.test(s);
-    if (wantsGuitar && wantsStrings) {
-      tracks.push({ id: 'texture', on: !turnOff, mode: 'both' }); matched = true;
-    } else if (wantsGuitar) {
-      tracks.push({ id: 'texture', on: !turnOff, mode: 'guitar' }); matched = true;
-    } else if (wantsStrings) {
-      tracks.push({ id: 'texture', on: !turnOff, mode: 'strings' }); matched = true;
-    }
-    if (/\b(vocal|vokal|vokalchop|stemme)\b/.test(s)) {
-      tracks.push({ id: 'vocal', on: !turnOff }); matched = true;
-    }
-    if (/\b(drum|drums|tromme|trommer|kick|beat)\b/.test(s)) {
-      const m = /\b(heavy|tung|klubb|club)\b/.test(s) ? 'club' : /\bfunk\b/.test(s) ? 'funk' : '909';
-      tracks.push({ id: 'drums', on: !turnOff, mode: m }); matched = true;
-    }
-    if (/\b(flute|fløyte)\b/.test(s)) {
-      tracks.push({ id: 'lead', on: !turnOff, mode: 'flute' }); matched = true;
-    } else if (/\b(pluck)\b/.test(s)) {
-      tracks.push({ id: 'lead', on: !turnOff, mode: 'pluck' }); matched = true;
-    } else if (/\b(melodi|melody|lead|topline)\b/.test(s)) {
-      if (/\b(tøm|clear|fjern)\b/.test(s)) { intent.clearLead = true; matched = true; }
-      else { tracks.push({ id: 'lead', on: !turnOff }); matched = true; }
-    }
-
-    if (/\b(riff|ny melodi)\b/.test(s)) { intent.newRiff = true; matched = true; }
-    if (/\b(drop)\b/.test(s)) { intent.macro = 'drop'; matched = true; }
-    if (/\b(build|bygg|riser)\b/.test(s)) { intent.macro = 'build'; matched = true; }
-    if (/\b(break|breakdown|pause)\b/.test(s)) { intent.macro = 'break'; matched = true; }
-    if (/\b(mørk|mørkt|filter ned|dark|lukk filter)\b/.test(s)) { intent.filterCutoff = 820; matched = true; }
-    if (/\b(lys|lyst|filter opp|åpne filter|open|bright)\b/.test(s)) { intent.filterCutoff = 14000; matched = true; }
-
-    if (tracks.length) intent.tracks = tracks;
-
-    if (matched) {
-      return applyIntentObject(intent, raw);
-    }
-    logJson('voice.prompt', { transcript: raw, intent: { action: 'unrecognized', hint: 'Prøv: orgel, M1 piano, gitar, stryk, slap bass, 126 bpm, Dm7 til F, drop' } });
-    flashStage('PRØV: ORGEL / BASS');
+    if (applyIntentObject(intent, raw, unknown)) return true;
+    document.getElementById('commandFeedback').textContent = 'Ingen endring. Prøv «mer bass», «minimalistisk» eller «uten vokal».';
+    logJson('voice.prompt', { transcript: raw, intent: { action: 'unrecognized' } });
     return false;
   }
 
-  async function processCommand(raw) {
+  let pendingCommand = null;
+  function processCommand(raw) {
     if (!raw || !raw.trim()) return;
-    ensureAudio();
-    if (state.apiKey) {
-      try {
-        toast('Gemini AI tenker…');
-        const prompt = `You are a disco house studio controller. Current state: key=${state.keyId}, bpm=${state.bpm}, prog=${state.progId}, tracks=${JSON.stringify(Object.fromEntries(Object.entries(state.tracks).map(([k,v])=>[k,{on:v.on,mode:v.mode}])))}. Return ONLY compact valid JSON: {"bpm"?:100-140,"key"?:"Dm"|"Am"|"Gm"|"Fm"|"Em"|"Cm","prog"?:"classic"|"video"|"french"|"piano90"|"studio54","style"?:"disco"|"french"|"piano90"|"nudisco"|"studio54"|"video","filterCutoff"?:260-16000,"macro"?:"build"|"drop"|"break","tracks"?:[{"id":"drums"|"tambourine"|"bass"|"chords"|"texture"|"arp"|"vocal"|"lead","on":bool,"mode"?:string}],"clearLead"?:bool,"newRiff"?:bool}. User command: ${raw}`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-          })
-        });
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          const parsed = JSON.parse(text);
-          if (applyIntentObject(parsed, raw)) return;
-        }
-      } catch (err) {
-        logJson('ai.fallback', { reason: String(err.message || err) });
+    const apiKey = state.apiKey;
+    if (!apiKey && !pendingCommand) return parseLocalCommand(raw);
+    const run = () => apiKey && state.apiKey === apiKey ? translateCommand(raw, apiKey) : parseLocalCommand(raw);
+    const next = (pendingCommand || Promise.resolve()).then(run, run);
+    pendingCommand = next;
+    const release = () => { if (pendingCommand === next) pendingCommand = null; };
+    next.then(release, release);
+    return next;
+  }
+
+  async function translateCommand(raw, apiKey) {
+    try {
+      document.getElementById('commandFeedback').textContent = 'Tolker «' + raw + '» …';
+      const tracks = Object.fromEntries(Object.entries(state.tracks).map(([id,t]) =>
+        [id, { on: t.on, mode: t.mode, vol: t.vol, modes: t.modes.map(([mode]) => mode) }]));
+      const prompt = `Translate the user's music direction into one compact JSON patch. Apply the style or scene first, then ALL requested overrides. Omit unspecified fields. Use {} for unsupported requests. State: ${JSON.stringify({ ...mixSnapshot(), tracks, spaceAmt: state.spaceAmt })}.
+Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill|funk|peak; bpm? 100..140; key? Dm|Am|Gm|Fm|Em|Cm; prog? classic|video|french|piano90|studio54; filterCutoff? 260..16000; spaceAmt? 0..0.85; sidechain? 0..1; swing? 0..0.32; macro? build|drop|break; solo? array of track IDs; tracks? array of {id,on?,mode?,vol? (0..1.6),volDelta?}; clearLead?,newRiff? booleans. For more/less of a track use volDelta around +0.42/-0.42. For sparse or high-energy requests use a scene. User: ${raw}`;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(5000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+        })
+      });
+      if (!res.ok) throw new Error('Gemini HTTP ' + res.status);
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (applyIntentObject(parsed, raw)) return;
       }
+    } catch (err) {
+      logJson('ai.fallback', { reason: String(err.message || err) });
     }
     parseLocalCommand(raw);
   }
@@ -2381,7 +2493,7 @@
     const bar = document.getElementById('voiceStatusBar');
     const txt = document.getElementById('voiceStatusText');
     if (!bar || !txt) return;
-    txt.innerHTML = msg;
+    txt.textContent = msg;
     bar.style.borderColor = isError ? 'rgba(239, 68, 68, 0.65)' : 'rgba(56, 232, 255, 0.65)';
     bar.classList.remove('hidden');
   }
@@ -2449,28 +2561,27 @@
       listening = true;
       btn.textContent = 'Stopp';
       setMicDuck(true);
-      showVoiceStatus('<span class="rec-dot"></span> Lytter (' + (voiceLang === 'nb-NO' ? 'Norsk' : 'English') + ')… Snakk nå!');
+      showVoiceStatus('● Lytter (' + (voiceLang === 'nb-NO' ? 'Norsk' : 'English') + ')… Snakk nå!');
 
       rec.onresult = (e) => {
-        let combined = '';
-        let isFinal = false;
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          combined += e.results[i][0].transcript;
-          if (e.results[i].isFinal) isFinal = true;
-        }
+        const results = Array.from(e.results);
+        const combined = results.map(result => result[0].transcript.trim()).join(' ');
+        const isFinal = results.every(result => result.isFinal);
         const cleaned = combined.trim();
         if (!cleaned) return;
+        if (handledFinal) return;
         lastTranscript = cleaned;
         input.value = cleaned;
-        showVoiceStatus('<span class="rec-dot"></span> Hørte: «' + cleaned + '»');
+        showVoiceStatus('● Hørte: «' + cleaned + '»');
         if (isFinal) {
           handledFinal = true;
           processCommand(cleaned);
-          showVoiceStatus('Utførte: «' + cleaned + '»');
+          hideVoiceStatus();
         }
       };
 
       rec.onerror = (e) => {
+        handledFinal = true;
         setMicDuck(false);
         listening = false;
         btn.textContent = 'Snakk';
@@ -2485,7 +2596,7 @@
         // Rescue interim speech on Safari/mobile if onend fired before isFinal
         if (!handledFinal && lastTranscript) {
           processCommand(lastTranscript);
-          showVoiceStatus('Utførte: «' + lastTranscript + '»');
+          hideVoiceStatus();
         }
       };
 
@@ -2663,7 +2774,7 @@
       wrap.classList.remove('hidden');
       document.getElementById('humKeyLabel').textContent = state.keyId;
       readout.textContent = 'Lytter…';
-      showVoiceStatus('<span class="rec-dot"></span> Nynn tydelig «daa-daa-daa» i 4 sekunder (trykk Stopp når du er ferdig)…');
+      showVoiceStatus('● Nynn tydelig «daa-daa-daa» i 4 sekunder (trykk Stopp når du er ferdig)…');
       flashStage('NYNN NÅ…');
 
       const buf = new Float32Array(humAnalyser.fftSize);
@@ -2754,7 +2865,8 @@
       [12, 10, 7, 5, 7, 10, 7, 3, 0, 5, 7, 12],
       [3, 5, 7, 12, 10, 7, 5, 3, 7, 10, 12, 7]
     ];
-    const picked = riffs[Math.floor(Math.random() * riffs.length)];
+    const different = riffs.filter(riff => !riff.every((semi, i) => state.topline[i]?.semi === semi));
+    const picked = different[Math.floor(Math.random() * different.length)];
     const steps = [0, 3, 4, 7, 8, 11, 14, 16, 19, 22, 24, 28];
     state.topline = picked.map((semi, i) => ({
       step: steps[i % steps.length],
@@ -2806,6 +2918,7 @@
       flashStage('BYGGER OPP…');
       if (!state.playing) togglePlay();
     } else if (name === 'break') {
+      if (!state.playing && fallbackBlobUrl && !document.getElementById('fallbackAudio').paused) togglePlay();
       flashStage('PAUSE');
     }
     logJson('studio.macro', { intent: { action: 'perform.' + name } });
@@ -2904,7 +3017,21 @@
   }
 
   let fallbackBlobUrl = null;
-  async function playHtml5BackupLoop() {
+  let backupRevision = 0;
+  let backupRendering = false;
+  let backupTimer;
+  function refreshBackup() {
+    const revision = ++backupRevision;
+    backupRendering = true;
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(() => {
+      if (backupRevision === revision) playHtml5BackupLoop(true);
+    }, 120);
+  }
+
+  async function playHtml5BackupLoop(refresh = false) {
+    if (state.playing) togglePlay();
+    const revision = ++backupRevision;
     const wrap = document.getElementById('fallbackPlayerWrap');
     const audioEl = document.getElementById('fallbackAudio');
     const btn = document.getElementById('audioBackupBtn');
@@ -2913,6 +3040,7 @@
       toast('Kan ikke rendre lyd-backup her');
       return;
     }
+    backupRendering = true;
     btn.textContent = 'Rendrer…';
     wrap.classList.remove('hidden');
     try {
@@ -2927,13 +3055,17 @@
         runStepOnEngine(offEngine, i % 16, Math.floor(i / 16) % 4, i * stepDur, { offline: true, arpCursorRef: arpRef });
       }
       const rendered = await offCtx.startRendering();
+      if (revision !== backupRevision) return;
+      const offset = refresh && audioEl.duration ? audioEl.currentTime / audioEl.duration : 0;
+      const resume = !refresh || !audioEl.paused || !fallbackBlobUrl;
       const chL = rendered.getChannelData(0);
       const chR = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : chL;
       const blob = encodeWav([chL], [chR], chL.length, sr);
       if (fallbackBlobUrl) URL.revokeObjectURL(fallbackBlobUrl);
       fallbackBlobUrl = URL.createObjectURL(blob);
       audioEl.src = fallbackBlobUrl;
-      const playPromise = audioEl.play();
+      if (offset) audioEl.currentTime = offset * totalFrames / sr;
+      const playPromise = resume && audioEl.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {});
       }
@@ -2942,7 +3074,10 @@
     } catch (err) {
       toast('Lyd-backup feilet: ' + String(err.message || err));
     } finally {
-      btn.textContent = 'Lyd-backup';
+      if (revision === backupRevision) {
+        backupRendering = false;
+        btn.textContent = 'Lyd-backup';
+      }
     }
   }
 
@@ -3555,7 +3690,7 @@
       const volRow = document.createElement('div');
       volRow.className = 'flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]';
       const slider = document.createElement('input');
-      slider.type = 'range'; slider.min = '0'; slider.max = '100'; slider.value = String(Math.round(tr.vol * 100));
+      slider.type = 'range'; slider.min = '0'; slider.max = String(MAX_TRACK_VOL * 100); slider.value = String(Math.round(tr.vol * 100));
       slider.className = 'slider flex-1';
       const pct = document.createElement('span');
       pct.className = 'font-mono w-8 text-right';
@@ -3796,7 +3931,10 @@
 
   // ---- WIRE EVENTS ----
   document.getElementById('playBtn').addEventListener('click', togglePlay);
-  document.getElementById('audioBackupBtn').addEventListener('click', playHtml5BackupLoop);
+  document.getElementById('fallbackAudio').addEventListener('play', () => {
+    if (state.playing) togglePlay();
+  });
+  document.getElementById('audioBackupBtn').addEventListener('click', () => playHtml5BackupLoop());
   document.getElementById('themeBtn').addEventListener('click', () => {
     state.themeIdx = (state.themeIdx + 1) % VISUAL_THEMES.length;
     document.getElementById('themeBtn').textContent = VISUAL_THEMES[state.themeIdx].name;
@@ -3907,7 +4045,7 @@
 
   // Spacebar play/stop shortcut on desktop
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+    if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'BUTTON', 'AUDIO', 'SELECT'].includes(document.activeElement.tagName)) {
       e.preventDefault();
       togglePlay();
     }
@@ -3933,7 +4071,7 @@
   renderAllUI();
   resizeCanvas();
   logJson('session.init', {
-    app: 'Disco Studio 2.0',
+    app: 'Disco Studio 2.1',
     key: state.keyId,
     bpm: state.bpm,
     tracks: Object.keys(state.tracks).length
