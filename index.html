@@ -1816,12 +1816,16 @@
   const SILENT_WAV_DATA = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
   let iosUnlockAudio = null;
 
-  function unlockIosPlaybackSession() {
+  function setIosAudioSession(mode) {
     try {
-      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
-        navigator.audioSession.type = 'playback';
+      if (navigator.audioSession && navigator.audioSession.type !== mode) {
+        navigator.audioSession.type = mode;
       }
     } catch (e) {}
+  }
+
+  function unlockIosPlaybackSession() {
+    setIosAudioSession('playback');
     try {
       if (!iosUnlockAudio) {
         iosUnlockAudio = document.createElement('audio');
@@ -2366,9 +2370,11 @@
 
   function setMicDuck(on) {
     duckedForMic = on;
+    // CRITICAL FOR iOS 17+: 'playback' blocks mic input! Switch to 'play-and-record' while listening, back to 'playback' after.
+    setIosAudioSession(on ? 'play-and-record' : 'playback');
     if (!engine) return;
-    const targetVol = on ? state.masterVol * 0.22 : state.masterVol;
-    engine.masterGain.gain.setTargetAtTime(targetVol, engine.ctx.currentTime, 0.06);
+    const targetVol = on ? state.masterVol * 0.14 : state.masterVol;
+    engine.masterGain.gain.setTargetAtTime(targetVol, engine.ctx.currentTime, 0.05);
   }
 
   function showVoiceStatus(msg, isError = false) {
@@ -2494,39 +2500,107 @@
     });
   }
 
-  // ---- HUM-TO-MELODY (NORMALIZED AUTOCORRELATION PITCH DETECTOR) ----
+  // ---- HUM-TO-MELODY (FAST iOS-SAFE NORMALIZED AUTOCORRELATION PITCH DETECTOR) ----
   let humStream = null;
+  let humSource = null;
   let humAnalyser = null;
+  let humSink = null;
   let humInterval = null;
   let humNotesRaw = [];
   let humStartMs = 0;
 
   function detectPitchAutoCorr(buf, sampleRate) {
+    // Compute RMS level first
     let rms = 0;
-    for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-    rms = Math.sqrt(rms / buf.length);
-    if (rms < 0.008) return -1;
+    const n = buf.length;
+    for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / n);
+    if (rms < 0.0035) return { hz: -1, rms };
 
-    let bestOffset = -1;
-    let bestNorm = 0;
-    const minLag = Math.floor(sampleRate / 920);
-    const maxLag = Math.floor(sampleRate / 95);
-    for (let lag = minLag; lag < maxLag; lag++) {
+    // Remove DC offset for clean correlation
+    let mean = 0;
+    for (let i = 0; i < n; i++) mean += buf[i];
+    mean /= n;
+
+    // Supports deep male hum (70 Hz) up to soprano/whistle (950 Hz), step=2 for <1ms speed on iPhone
+    const minLag = Math.max(20, Math.floor(sampleRate / 950));
+    const maxLag = Math.min(Math.floor(n * 0.65), Math.floor(sampleRate / 70));
+    const lags = [];
+    const corrs = [];
+    let globalMax = 0;
+
+    for (let lag = minLag; lag < maxLag; lag += 2) {
       let sum = 0;
       let energyA = 0;
       let energyB = 0;
-      for (let i = 0; i < buf.length - lag; i++) {
-        const a = buf[i];
-        const b = buf[i + lag];
+      const limit = n - lag;
+      for (let i = 0; i < limit; i += 2) {
+        const a = buf[i] - mean;
+        const b = buf[i + lag] - mean;
         sum += a * b;
         energyA += a * a;
         energyB += b * b;
       }
       const norm = sum / (Math.sqrt(energyA * energyB) + 1e-9);
-      if (norm > bestNorm) { bestNorm = norm; bestOffset = lag; }
+      lags.push(lag);
+      corrs.push(norm);
+      if (norm > globalMax) globalMax = norm;
     }
-    if (bestNorm < 0.55 || bestOffset <= 0) return -1;
-    return sampleRate / bestOffset;
+
+    if (globalMax < 0.45) return { hz: -1, rms };
+
+    // Pick the FIRST strong local peak (true fundamental period, avoiding 2x/3x/4x sub-harmonic octave errors!)
+    const threshold = Math.max(0.45, globalMax * 0.88);
+    let bestOffset = -1;
+    let bestNorm = 0;
+    let passedDip = false;
+    for (let idx = 1; idx < corrs.length - 1; idx++) {
+      if (corrs[idx] < 0.25) passedDip = true;
+      if (!passedDip) continue;
+      if (corrs[idx] >= threshold && corrs[idx] >= corrs[idx - 1] && corrs[idx] >= corrs[idx + 1]) {
+        bestOffset = lags[idx];
+        bestNorm = corrs[idx];
+        break;
+      }
+    }
+    if (bestOffset <= 0) {
+      const maxIdx = corrs.indexOf(globalMax);
+      bestOffset = lags[maxIdx];
+      bestNorm = globalMax;
+    }
+
+    // Refine +/- 1 lag at full resolution for accurate pitch
+    let refinedLag = bestOffset;
+    let refinedBest = bestNorm;
+    for (let lag = Math.max(minLag, bestOffset - 1); lag <= Math.min(maxLag, bestOffset + 1); lag++) {
+      let sum = 0, eA = 0, eB = 0;
+      const limit = n - lag;
+      for (let i = 0; i < limit; i += 2) {
+        const a = buf[i] - mean;
+        const b = buf[i + lag] - mean;
+        sum += a * b; eA += a * a; eB += b * b;
+      }
+      const norm = sum / (Math.sqrt(eA * eB) + 1e-9);
+      if (norm > refinedBest) { refinedBest = norm; refinedLag = lag; }
+    }
+
+    return { hz: sampleRate / refinedLag, rms, conf: refinedBest };
+  }
+
+  function stopHumGraph() {
+    clearInterval(humInterval);
+    humInterval = null;
+    try { if (humSource) humSource.disconnect(); } catch (e) {}
+    try { if (humAnalyser) humAnalyser.disconnect(); } catch (e) {}
+    try { if (humSink) humSink.disconnect(); } catch (e) {}
+    humSource = null;
+    humAnalyser = null;
+    humSink = null;
+    if (humStream) {
+      humStream.getTracks().forEach(tr => tr.stop());
+      humStream = null;
+    }
+    setMicDuck(false);
   }
 
   async function toggleHumRecording() {
@@ -2536,10 +2610,7 @@
     const readout = document.getElementById('pitchReadout');
 
     if (humStream) {
-      clearInterval(humInterval);
-      humStream.getTracks().forEach(tr => tr.stop());
-      humStream = null;
-      setMicDuck(false);
+      stopHumGraph();
       btn.textContent = 'Nynn';
       wrap.classList.add('hidden');
       meter.style.width = '0%';
@@ -2550,55 +2621,99 @@
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       switchTab('create');
       flashStage('BRUK PIANOET');
-      showVoiceStatus('Mikrofon-opptak er sperret i denne visningen (krever Chrome/Safari på https eller 127.0.0.1). Spill melodi rett på touch-pianoet under!', true);
+      showVoiceStatus('Mikrofon-opptak er sperret i denne visningen (krever Safari/Chrome på https). Spill melodi rett på touch-pianoet under!', true);
       return;
     }
 
     try {
+      // Switch iOS audioSession to play-and-record BEFORE requesting getUserMedia!
+      setMicDuck(true);
       const eng = ensureAudio();
-      humStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      const src = eng.ctx.createMediaStreamSource(humStream);
+      setIosAudioSession('play-and-record');
+      if (eng.ctx.state !== 'running') {
+        await eng.ctx.resume().catch(() => {});
+      }
+
+      // CRITICAL: noiseSuppression MUST be false, otherwise iOS suppresses humming as background noise!
+      humStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: true
+        }
+      });
+
+      humSource = eng.ctx.createMediaStreamSource(humStream);
       humAnalyser = eng.ctx.createAnalyser();
       humAnalyser.fftSize = 2048;
-      src.connect(humAnalyser);
+      humAnalyser.smoothingTimeConstant = 0.2;
+
+      // CRITICAL FOR SAFARI/iOS: Connect analyser through a 0-gain sink to destination so WebKit actually pulls mic samples!
+      humSink = eng.ctx.createGain();
+      humSink.gain.value = 0;
+      humSource.connect(humAnalyser);
+      humAnalyser.connect(humSink);
+      humSink.connect(eng.ctx.destination);
+
       humNotesRaw = [];
       humStartMs = performance.now();
-      setMicDuck(true);
+      let lastPreviewMidi = -1;
+      let lastPreviewMs = 0;
       btn.textContent = 'Stopp';
       wrap.classList.remove('hidden');
       document.getElementById('humKeyLabel').textContent = state.keyId;
-      showVoiceStatus('<span class="rec-dot"></span> Nynn en melodi i 3–4 sekunder (musikken er dempet)…');
+      readout.textContent = 'Lytter…';
+      showVoiceStatus('<span class="rec-dot"></span> Nynn tydelig «daa-daa-daa» i 4 sekunder (trykk Stopp når du er ferdig)…');
       flashStage('NYNN NÅ…');
 
       const buf = new Float32Array(humAnalyser.fftSize);
       humInterval = setInterval(() => {
         if (!humAnalyser) return;
         humAnalyser.getFloatTimeDomainData(buf);
-        const hz = detectPitchAutoCorr(buf, eng.ctx.sampleRate);
-        if (hz > 90 && hz < 950) {
-          const rawMidi = Math.round(69 + 12 * Math.log2(hz / 440));
-          const semi = quantizeMidiToKeySemi(rawMidi);
-          const snappedMidi = getKeyObj().padBase + semi;
-          readout.textContent = `${midiToName(snappedMidi)} · ${hz.toFixed(0)} Hz`;
-          meter.style.width = Math.min(100, Math.max(14, Math.round(((semi + 12) / 24) * 100))) + '%';
-          humNotesRaw.push({ semi, hz, t: (performance.now() - humStartMs) / 1000 });
+        const res = detectPitchAutoCorr(buf, eng.ctx.sampleRate);
+        const lvlPct = Math.min(100, Math.round(res.rms * 600));
+        if (res.hz > 68 && res.hz < 950) {
+          const rawMidi = Math.round(69 + 12 * Math.log2(res.hz / 440));
+          // Fold very low male hum up into disco synth lead octave cleanly
+          let foldedMidi = rawMidi;
+          const base = getKeyObj().padBase;
+          while (foldedMidi < base - 5) foldedMidi += 12;
+          while (foldedMidi > base + 17) foldedMidi -= 12;
+
+          const semi = quantizeMidiToKeySemi(foldedMidi);
+          const snappedMidi = base + semi;
+          const nowMs = performance.now();
+          humNotesRaw.push({ semi, hz: res.hz, t: (nowMs - humStartMs) / 1000 });
+          readout.textContent = `${midiToName(snappedMidi)} · ${res.hz.toFixed(0)} Hz (${humNotesRaw.length})`;
+          meter.style.width = Math.max(20, lvlPct) + '%';
+
+          // Subtle live synth feedback when pitch changes
+          if (snappedMidi !== lastPreviewMidi && (nowMs - lastPreviewMs) > 180) {
+            lastPreviewMidi = snappedMidi;
+            lastPreviewMs = nowMs;
+            eng.playLead(eng.ctx.currentTime, snappedMidi, 0.32, 0.14, 'pluck');
+          }
         } else {
-          meter.style.width = '8%';
+          meter.style.width = Math.max(4, Math.min(40, lvlPct)) + '%';
+          if (humNotesRaw.length === 0) {
+            readout.textContent = lvlPct > 6 ? `Lyd ${lvlPct}% (nynn tydeligere)` : 'Venter på lyd…';
+          }
         }
-        if ((performance.now() - humStartMs) > 4200) toggleHumRecording();
+        if ((performance.now() - humStartMs) > 4600) toggleHumRecording();
       }, 65);
     } catch (e) {
-      setMicDuck(false);
+      stopHumGraph();
       wrap.classList.add('hidden');
       switchTab('create');
       flashStage('BRUK PIANOET');
-      showVoiceStatus('Mikrofon sperret (' + String(e.name || e.message || e) + '). Åpne i Chrome/Safari for nynning, eller spill melodi på touch-pianoet!', true);
+      showVoiceStatus('Mikrofon feilet (' + String(e.name || e.message || e) + '). Sjekk at Safari har mikrofontillatelse, eller bruk touch-pianoet!', true);
       logJson('hum.unavailable', { error: String(e.name || e.message || e) });
     }
   }
 
   function commitHummedNotes() {
     if (humNotesRaw.length < 2) {
+      showVoiceStatus('Fant ikke nok nynnede toner — hold telefonen litt nærmere og nynn tydelig «daa-daa» (eller bruk touch-pianoet under Spill & Groove).', true);
       toast('Fant ikke nok toner — prøv igjen');
       return;
     }
@@ -2617,6 +2732,7 @@
     }
     state.topline = grouped.slice(0, 24);
     state.tracks.lead.on = true;
+    state.tracks.lead.vol = Math.max(state.tracks.lead.vol, 0.74);
     logJson('vocal.transcribe_notes', {
       track: 'topline',
       notes: state.topline.map(n => ({
@@ -2626,7 +2742,9 @@
       }))
     });
     renderAllUI();
+    showVoiceStatus(`Lagret ${state.topline.length} nynnede toner på Melodi-sporet!`);
     flashStage(`${state.topline.length} NYE TONER!`);
+    if (!state.playing) togglePlay();
   }
 
   function generateDemoRiff() {
@@ -3806,7 +3924,8 @@
     encodeWav,
     triggerMacro,
     ensureAudio,
-    runStepOnEngine
+    runStepOnEngine,
+    detectPitchAutoCorr
   };
 
   // Init
