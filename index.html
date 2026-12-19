@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Disco Studio 2.1</title>
+<title>Neon Disco Studio 3.1</title>
 <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -460,6 +460,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  #commandFeedback { line-height: 1.5; overflow-wrap: anywhere; }
+  #commandFeedback:empty { display: none; }
+  #cmdInput:focus-visible { outline: 2px solid #38e8ff; }
+  #aiVoiceSelect { max-width: 100%; }
+  #jsonTickerBtn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 470px) {
+    header > div:first-child > span, header h1 + span { display: none !important; }
+    header h1 { font-size: 14px !important; }
+    header .pill-btn, header .play-cta { padding-inline: 8px; }
+    #cmdInput { font-size: 16px; }
+    #cmdForm { flex-basis: 100%; }
+    #hudFilter { white-space: nowrap; font-size: 11px; }
+    #jsonTickerBtn { max-width: 34% !important; }
+    #slotsGrid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 350px) {
+    header { flex-wrap: wrap; }
+    header > div:last-child { flex: 1; justify-content: space-between; }
+  }
 </style>
 </head>
 <body>
@@ -471,8 +490,8 @@
       <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl text-sm font-black shrink-0" style="background:linear-gradient(135deg,#ff4fd8,#7c3aed,#38e8ff);color:#fff;box-shadow:0 3px 12px rgba(255,79,216,0.4);">D</span>
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
-          <h1 class="text-base font-extrabold tracking-tight truncate-text">Disco Studio</h1>
-          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">2.1</span>
+          <h1 class="text-base font-extrabold tracking-tight truncate-text">Neon Disco</h1>
+          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.1</span>
         </div>
       </div>
     </div>
@@ -535,7 +554,7 @@
   <div class="grid grid-cols-4 gap-1.5">
     <button type="button" class="macro-pad" data-macro="build">Bygg opp</button>
     <button type="button" class="macro-pad drop-pad" data-macro="drop">DROP!</button>
-    <button type="button" class="macro-pad" data-macro="break">Pause</button>
+    <button type="button" class="macro-pad" data-macro="break">Break</button>
     <button type="button" class="macro-pad" data-macro="shuffle">Ny vri</button>
   </div>
 
@@ -544,13 +563,33 @@
     <div class="flex items-center gap-1.5 flex-wrap">
       <button type="button" id="voiceBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#06b6d4,#7c3aed);color:#fff;">Snakk</button>
       <button type="button" id="voiceLangBtn" class="pill-btn shrink-0" title="Bytt talespråk (norsk/engelsk)">NO</button>
+      <button type="button" id="singVocalBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;box-shadow:0 3px 12px rgba(236,72,153,0.35);">Syng vokal</button>
       <button type="button" id="humBtn" class="rounded-xl px-3 py-2 text-xs font-extrabold border-0 cursor-pointer shrink-0" style="background:linear-gradient(135deg,#f43f5e,#ff4fd8);color:#fff;">Nynn</button>
       <form id="cmdForm" class="flex flex-1 min-w-[160px] gap-1.5">
-        <input id="cmdInput" aria-label="Livekommando" type="text" placeholder="Prøv «mer bass og mindre romklang»" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <input id="cmdInput" aria-label="Livekommando" type="text" placeholder="Prøv «mer bass»" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
         <button type="submit" class="rounded-xl px-3 py-2 text-xs font-bold border-0 bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0">Kjør</button>
       </form>
     </div>
     <p id="commandFeedback" role="status" aria-live="polite" class="text-xs text-[var(--foreground)]"></p>
+    <!-- AI Studio Vocal Looper & Female Voice Converter -->
+    <div id="vocalStudioCard" class="hidden rounded-xl p-2.5 border border-[var(--border)] bg-[var(--background)] space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="vocalStudioBadge" class="text-xs font-extrabold px-2 py-0.5 rounded-full" style="background:rgba(245,158,11,0.18);color:#fbbf24;">Vokalstudio</span>
+          <span id="vocalStudioInfo" class="text-xs text-[var(--muted-foreground)] truncate-text">Syng 4 takter oppå beatet</span>
+        </div>
+        <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+          <input id="autoAiVocalToggle" type="checkbox" class="accent-[var(--primary)]" />
+          <span>Send nye opptak automatisk til ElevenLabs</span>
+        </label>
+      </div>
+      <canvas id="vocalWaveCanvas" class="w-full rounded-lg" style="height:44px;background:#0a0616;border:1px solid rgba(251,191,36,0.28);display:block;"></canvas>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <select id="aiVoiceSelect" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] flex-1 min-w-[155px]"></select>
+        <button type="button" id="convertAiVocalBtn" class="rounded-lg px-3 py-1.5 text-xs font-extrabold border-0 cursor-pointer" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;">Send til ElevenLabs</button>
+        <button type="button" id="clearVocalTakeBtn" class="pill-btn">Slett</button>
+      </div>
+    </div>
     <div id="voiceStatusBar" class="hidden rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] flex items-center justify-between gap-2">
       <span id="voiceStatusText" class="text-[var(--foreground)] font-semibold"></span>
       <button type="button" id="voiceStatusClose" class="text-xs text-[var(--muted-foreground)] bg-transparent border-0 cursor-pointer">✕</button>
@@ -602,7 +641,7 @@
         </div>
         <div class="flex items-center gap-1.5">
           <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer px-2 py-1 rounded-full border border-[var(--border)] bg-[var(--background)]">
-            <input id="recLeadToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <input id="recLeadToggle" type="checkbox" class="accent-[var(--primary)]" />
             <span>Ta opp</span>
           </label>
           <button type="button" id="demoRiffBtn" class="pill-btn active">Nytt riff</button>
@@ -675,7 +714,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
       <div class="panel-card space-y-2.5">
         <h2 class="text-sm font-bold">Eksporter lyd &amp; MIDI</h2>
-        <p class="text-xs text-[var(--muted-foreground)]">1-trykks studio-WAV rendrer 8 takter i full kvalitet på under et sekund — eller ta opp din egen live DJ-jam.</p>
+        <p class="text-xs text-[var(--muted-foreground)]">WAV tar med hele miksen og vokalopptaket. MIDI lagrer fire takter med noter og rytme.</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" id="renderWavBtn" class="rounded-xl px-3.5 py-2 text-xs font-extrabold border-0 cursor-pointer" style="background:linear-gradient(135deg,#ff4fd8,#7c3aed);color:#fff;">Last ned 8-takter WAV</button>
           <button type="button" id="exportMidiBtn" class="rounded-xl px-3.5 py-2 text-xs font-extrabold border-0 cursor-pointer" style="background:linear-gradient(135deg,#06b6d4,#6366f1);color:#fff;">Last ned MIDI (.mid)</button>
@@ -686,6 +725,7 @@
 
       <div class="panel-card space-y-2.5">
         <h2 class="text-sm font-bold">Lagrede idéer (lokalt)</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Idéer lagrer miks og noter. Last ned WAV for å bevare innsunget vokal.</p>
         <div class="grid grid-cols-3 gap-2" id="slotsGrid"></div>
       </div>
     </div>
@@ -705,13 +745,32 @@
       <div id="jsonLog" class="json-log"></div>
     </div>
 
+    <!-- AI Vocal (ElevenLabs) + Studio Proxy + Gemini Connection -->
+    <div class="panel-card space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm font-bold">AI Kvinnevokal (ElevenLabs) &amp; Studio-motor</h2>
+        <span id="elevenModeBadge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Venter på nøkkel/server</span>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)]">«Syng vokal» tar opp lokalt. «Send til ElevenLabs» sender opptaket til stemmekonvertering og kan bruke kreditter. Med egen proxy går forespørsler og nøkler via den adressen.</p>
+      <div class="flex flex-wrap gap-2">
+        <input id="elevenKeyInput" type="password" placeholder="sk_… (ElevenLabs API-nøkkel, lokalt lagret)" class="flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <button type="button" id="saveElevenBtn" class="pill-btn active">Lagre</button>
+        <button type="button" id="loadVoicesBtn" class="pill-btn">Hent stemmer</button>
+        <button type="button" id="clearElevenBtn" class="pill-btn">Fjern</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <input id="proxyUrlInput" type="url" placeholder="Valgfri Studio-proxy URL (f.eks. https://din-worker.workers.dev)" class="flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <button type="button" id="saveProxyBtn" class="pill-btn">Lagre proxy</button>
+      </div>
+    </div>
+
     <!-- Optional Gemini API Connection -->
     <div class="panel-card space-y-2">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h2 class="text-sm font-bold">Valgfri Gemini AI-kobling (API-nøkkel)</h2>
+        <h2 class="text-sm font-bold">Valgfri Gemini AI-kobling (fri stemmestyring)</h2>
         <span id="aiModeBadge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">Lokal parser aktiv</span>
       </div>
-      <p class="text-xs text-[var(--muted-foreground)]">Uten nøkkel funker alt 100% gratis og lynraskt lokalt. Med en egen Gemini API-nøkkel (kun lagret i din nettleser) kan AI oversette helt frie beskrivelser til studio-kommandoer.</p>
+      <p class="text-xs text-[var(--muted-foreground)]">Enkle miksekommandoer fungerer lokalt. Med en Gemini API-nøkkel oversetter AI frie beskrivelser på norsk og engelsk direkte til JSON-kommandoer for låten og vokalen.</p>
       <div class="flex flex-wrap gap-2">
         <input id="apiKeyInput" type="password" placeholder="AIza… (valgfri, lagres kun lokalt)" class="flex-1 min-w-[190px] rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
         <button type="button" id="saveKeyBtn" class="pill-btn active">Lagre</button>
@@ -898,7 +957,8 @@
       texture:    { label: 'Gitar / Stryk', color: '#34d399', on: false, vol: 0.58, mode: 'guitar', modes: [['guitar','Gitar'],['strings','Stryk'],['both','Begge']] },
       arp:        { label: 'Arpeggio', color: '#60a5fa', on: false, vol: 0.50, mode: 'updown', modes: [['up','Opp'],['down','Ned'],['updown','Sikk-sakk'],['rnd','Glitre']] },
       vocal:      { label: 'Vokalchop', color: '#fb7185', on: true,  vol: 0.54, mode: 'ah',     modes: [['ah','Ah/Oh'],['ee','Ee/Eh'],['hey','Hey']] },
-      lead:       { label: 'Melodi', color: '#f472b6', on: true,  vol: 0.64, mode: 'synth',  modes: [['synth','Synth'],['flute','Fløyte'],['pluck','Pluck']] }
+      lead:       { label: 'Melodi', color: '#f472b6', on: true,  vol: 0.64, mode: 'synth',  modes: [['synth','Synth'],['flute','Fløyte'],['pluck','Pluck']] },
+      aiVocal:    { label: 'Din AI-vokal', color: '#f59e0b', on: true,  vol: 0.92, mode: 'diva',   modes: [['diva','Diva'],['clean','Ren'],['french','French'],['octave','+Oktav']] }
     },
     patterns: deepClone(PATTERN_PRESETS.disco),
     topline: deepClone(DEFAULT_TOPLINE),
@@ -906,12 +966,41 @@
     currentStep: 0,
     currentBar: 0,
     activeChordName: 'Dm7',
-    apiKey: ''
+    apiKey: '',
+    elevenKey: '',
+    proxyUrl: '',
+    aiVoiceId: '21m00Tcm4TlvDq8ikWAM',
+    aiVoices: [
+      { id: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel — Disco Diva (Kvinne)' },
+      { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah — Soulful Female' },
+      { id: '9BWtsMINqrJLrRacOk9x', name: 'Aria — Warm Alto (Kvinne)' },
+      { id: 'FGY2WhTYpPnrIDTdsKH5', name: 'Laura — Bright Pop (Kvinne)' },
+      { id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda — Smooth House (Kvinne)' },
+      { id: 'Xb7hH8MSUJpSbSDYk0k2', name: 'Alice — UK Club Diva (Kvinne)' }
+    ],
+    vocalBars: 4,
+    vocalIsAi: false,
+    vocalLabel: ''
   };
 
   try {
     state.apiKey = localStorage.getItem('disco_studio_api_key') || localStorage.getItem('helium_disco_api_key') || '';
+    state.elevenKey = localStorage.getItem('disco_studio_eleven_key') || '';
+    state.proxyUrl = localStorage.getItem('disco_studio_proxy_url') || '';
+    const savedVoice = localStorage.getItem('disco_studio_voice_id');
+    if (savedVoice) state.aiVoiceId = savedVoice;
   } catch (e) {}
+
+  // Auto-detect when served from our own zero-CORS Studio Server (server.js)
+  let serverHasEleven = false;
+  let serverHasGemini = false;
+  function getEffectiveProxyBase() {
+    if (state.proxyUrl) return state.proxyUrl.replace(/\/+$/, '');
+    if (window.location && /^https?:/.test(window.location.protocol) && !window.location.hostname.endsWith('github.io') && window.location.port !== '18923') {
+      return window.location.origin;
+    }
+    return '';
+  }
 
   // Per-track live visual activity meter (0..1)
   const trackMeters = Object.fromEntries(Object.keys(state.tracks).map(k => [k, 0]));
@@ -984,8 +1073,7 @@
     renderJsonLog();
     const ticker = document.getElementById('jsonTickerBtn');
     if (ticker) {
-      const compact = JSON.stringify({ event: eventType, ...(payload.intent || payload) });
-      ticker.textContent = compact.length > 46 ? compact.slice(0, 45) + '…' : compact;
+      ticker.textContent = eventType === 'session.init' ? 'Hendelseslogg' : 'Logg · ' + state.jsonEvents.length;
     }
   }
 
@@ -1780,6 +1868,85 @@
       o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03);
     }
 
+    let vocalOutput;
+    function stopVocalLoop() {
+      if (!vocalOutput) return;
+      vocalOutput.gain.cancelScheduledValues(audioCtx.currentTime);
+      vocalOutput.gain.setTargetAtTime(0, audioCtx.currentTime, 0.008);
+      vocalOutput = null;
+    }
+    function setVocalVolume(vol) {
+      if (vocalOutput) vocalOutput.gain.setTargetAtTime(vol * 1.15, audioCtx.currentTime, 0.02);
+    }
+    function playVocalLoopBuffer(t, audioBuffer, vol, mode) {
+      if (!audioBuffer) return;
+      const dur = state.vocalBars * 240 / state.bpm;
+      const rate = audioBuffer.duration / dur;
+      const stripIn = audioCtx.createGain();
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = mode === 'french' ? 320 : 95;
+
+      const presence = audioCtx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 3200;
+      presence.Q.value = 1.1;
+      presence.gain.value = mode === 'french' ? 2.5 : 4.2;
+
+      const air = audioCtx.createBiquadFilter();
+      air.type = 'highshelf';
+      air.frequency.value = 9200;
+      air.gain.value = mode === 'diva' ? 4.0 : 2.5;
+
+      const vComp = audioCtx.createDynamicsCompressor();
+      vComp.threshold.value = -16;
+      vComp.knee.value = 8;
+      vComp.ratio.value = 4.2;
+      vComp.attack.value = 0.006;
+      vComp.release.value = 0.11;
+
+      const out = audioCtx.createGain();
+      vocalOutput = out;
+      out.gain.setValueAtTime(vol * 1.15, t);
+
+      if (mode === 'diva') {
+        // Wide studio Disco Diva double-tracked shimmer
+        [-10, 0, 10].forEach((det, idx) => {
+          const s = audioCtx.createBufferSource();
+          s.buffer = audioBuffer;
+          s.playbackRate.value = rate;
+          if (s.detune) s.detune.value = det;
+          const g = audioCtx.createGain();
+          g.gain.value = idx === 1 ? 0.85 : 0.34;
+          const pan = createPanner(idx === 0 ? -0.52 : idx === 2 ? 0.52 : 0);
+          s.connect(g); g.connect(pan); pan.connect(stripIn);
+          s.start(t); s.stop(t + dur);
+        });
+      } else {
+        const s = audioCtx.createBufferSource();
+        s.buffer = audioBuffer;
+        s.playbackRate.value = mode === 'octave' ? 2 * rate : rate;
+        s.loop = mode === 'octave';
+        s.connect(stripIn);
+        s.start(t); s.stop(t + dur);
+      }
+
+      if (mode === 'french') {
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2400, t);
+        lp.Q.value = 3.2;
+        stripIn.connect(hp); hp.connect(lp); lp.connect(vComp);
+      } else {
+        stripIn.connect(hp); hp.connect(presence); presence.connect(air); air.connect(vComp);
+      }
+
+      vComp.connect(out);
+      out.connect(sidechainBus);
+      out.connect(revHp);
+      out.connect(delayNodeR);
+    }
+
     return {
       ctx: audioCtx,
       masterGain,
@@ -1801,7 +1968,10 @@
       playStrings,
       playArp,
       playVocalChop,
-      playLead
+      playLead,
+      setVocalVolume,
+      stopVocalLoop,
+      playVocalLoopBuffer
     };
   }
 
@@ -1819,10 +1989,16 @@
   let arpCursor = 0;
   const visualQueue = [];
 
-  // Live WAV buffers
+  // Live WAV buffers & AI Studio Vocal Buffers
   let recBuffersL = [];
   let recBuffersR = [];
   let recLength = 0;
+
+  let rawVocalBuffer = null;     // User's beat-trimmed sung AudioBuffer
+  let rawVocalWavBlob = null;    // Pristine 16-bit WAV sent to ElevenLabs STS
+  let activeVocalBuffer = null;  // Either rawVocalBuffer or AI female vocal AudioBuffer
+  let vocalWavePeaks = [];       // Normalized 64-bar waveform for UI & 3D stage ribbon
+  let vocalEnergy = 0;
 
   // iOS Silent-Switch & WKWebView Playback Session Unlocker
   const SILENT_WAV_DATA = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -1837,7 +2013,7 @@
   }
 
   function unlockIosPlaybackSession() {
-    setIosAudioSession('playback');
+    setIosAudioSession(duckedForMic ? 'play-and-record' : 'playback');
     try {
       if (!iosUnlockAudio) {
         iosUnlockAudio = document.createElement('audio');
@@ -1902,6 +2078,19 @@
     if (step === 13) bm += 7; // fifth push
     if (step === 14 && (bar === 1 || bar === 3)) bm += 10; // soulful 7th walk-up
     return bm;
+  }
+
+  const guitarSteps = [2, 3, 6, 10, 11, 14];
+  const vocalSteps = [0, 6, 10, 14];
+
+  function arpIndex(notes, cursor) {
+    const mode = state.tracks.arp.mode;
+    if (mode === 'up') return cursor % notes.length;
+    if (mode === 'down') return notes.length - 1 - cursor % notes.length;
+    if (mode === 'rnd') return Math.floor(Math.random() * notes.length);
+    const span = Math.max(1, 2 * notes.length - 2);
+    const pos = cursor % span;
+    return pos < notes.length ? pos : span - pos;
   }
 
   function runStepOnEngine(targetEngine, step, bar, t, opts = {}) {
@@ -1995,7 +2184,7 @@
     if ((state.tracks.texture.on && state.tracks.texture.vol > 0)) {
       const mode = state.tracks.texture.mode;
       const tv = state.tracks.texture.vol;
-      if ((mode === 'guitar' || mode === 'both') && [2, 3, 6, 10, 11, 14].includes(step)) {
+      if ((mode === 'guitar' || mode === 'both') && guitarSteps.includes(step)) {
         targetEngine.playGuitar(when, chord.midis, tv, step % 2 === 0);
         hits.texture = 0.85;
       }
@@ -2008,17 +2197,8 @@
     // Arpeggiator
     if ((state.tracks.arp.on && state.tracks.arp.vol > 0)) {
       const notes = chord.midis;
-      const mode = state.tracks.arp.mode;
-      let idx = 0;
       const cur = isOffline ? opts.arpCursorRef.val : arpCursor;
-      if (mode === 'up') idx = cur % notes.length;
-      else if (mode === 'down') idx = notes.length - 1 - (cur % notes.length);
-      else if (mode === 'rnd') idx = Math.floor(Math.random() * notes.length);
-      else {
-        const span = Math.max(1, notes.length * 2 - 2);
-        const pos = cur % span;
-        idx = pos < notes.length ? pos : span - pos;
-      }
+      const idx = arpIndex(notes, cur);
       targetEngine.playArp(when, notes[idx], state.tracks.arp.vol, stepDur * 0.92, step);
       if (isOffline) opts.arpCursorRef.val++;
       else arpCursor++;
@@ -2026,7 +2206,7 @@
     }
 
     // Vocal Chop
-    if ((state.tracks.vocal.on && state.tracks.vocal.vol > 0) && !inBuild && [0, 6, 10, 14].includes(step)) {
+    if ((state.tracks.vocal.on && state.tracks.vocal.vol > 0) && !inBuild && vocalSteps.includes(step)) {
       targetEngine.playVocalChop(when, chord.midis, state.tracks.vocal.vol, stepDur * 1.9, step, state.tracks.vocal.mode);
       hits.vocal = 0.9;
     }
@@ -2040,6 +2220,29 @@
           hits.lead = 1.0;
         }
       });
+    }
+
+    // Real Sung / AI Female Vocal Loop (beat-locked to Bar 1 Step 0 every 2 or 4 bars!)
+    if (state.tracks.aiVocal?.on && state.tracks.aiVocal.vol > 0 && activeVocalBuffer && (isOffline || !singStream)) {
+      const cycleBars = state.vocalBars === 2 ? 2 : 4;
+      if (step === 0 && (bar % cycleBars === 0)) {
+        let bufToPlay = activeVocalBuffer;
+        if (isOffline && targetEngine.ctx !== engine?.ctx) {
+          // Clone AudioBuffer cleanly into OfflineAudioContext sampleRate
+          const cloned = targetEngine.ctx.createBuffer(activeVocalBuffer.numberOfChannels, activeVocalBuffer.length, activeVocalBuffer.sampleRate);
+          for (let c = 0; c < activeVocalBuffer.numberOfChannels; c++) {
+            cloned.getChannelData(c).set(activeVocalBuffer.getChannelData(c));
+          }
+          bufToPlay = cloned;
+        }
+        targetEngine.playVocalLoopBuffer(when, bufToPlay, state.tracks.aiVocal.vol, state.tracks.aiVocal.mode);
+        hits.aiVocal = 1.0;
+      } else if (vocalWavePeaks.length) {
+        const totalSteps = cycleBars * 16;
+        const pos = ((bar % cycleBars) * 16 + step) / totalSteps;
+        const pIdx = Math.min(vocalWavePeaks.length - 1, Math.floor(pos * vocalWavePeaks.length));
+        if (vocalWavePeaks[pIdx] > 0.14) hits.aiVocal = Math.min(1, vocalWavePeaks[pIdx] * 1.4);
+      }
     }
 
     if (!isOffline) {
@@ -2080,6 +2283,21 @@
     if (!state.playing || !engine) return;
     const stepDur = (60 / state.bpm) / 4;
     while (nextNoteTime < engine.ctx.currentTime + 0.12) {
+      if (recordFrom !== null && schedStep === 0 && nextNoteTime >= recordFrom - 0.001) {
+        schedBar = 0;
+        recordFrom = null;
+        clearTimeout(singCountTimer);
+        singCountTimer = setTimeout(() => {
+          singCountTimer = null;
+          if (!singStream) return;
+          singRecording = true;
+          flashStage('SYNG NÅ!');
+          showVoiceStatus('● Syng i fire takter, eller stopp etter to.');
+          singStopTimer = setTimeout(() => {
+            if (singRecording) toggleSingVocal();
+          }, 960000 / state.bpm + 90);
+        }, Math.max(0, (nextNoteTime - engine.ctx.currentTime) * 1000));
+      }
       runStepOnEngine(engine, schedStep, schedBar, nextNoteTime, { offline: false });
       nextNoteTime += stepDur;
       schedStep = (schedStep + 1) % 16;
@@ -2090,6 +2308,8 @@
   function togglePlay() {
     const eng = ensureAudio();
     if (state.playing) {
+      if (singStream) toggleSingVocal();
+      eng.stopVocalLoop();
       state.playing = false;
       clearInterval(schedulerTimer);
       schedulerTimer = null;
@@ -2219,6 +2439,7 @@
     for (const field of ['bpm', 'filterCutoff', 'spaceAmt', 'swing', 'sidechain']) state[field] = scene[field];
     state.patterns = deepClone(PATTERN_PRESETS[scene.pattern]);
     for (const [id, track] of Object.entries(state.tracks)) {
+      if (id === 'aiVocal' && scene !== SCENES.minimal) continue;
       track.on = scene.active.includes(id);
       if (scene.modes[id]) track.mode = scene.modes[id];
     }
@@ -2261,7 +2482,19 @@
   function applyIntentObject(intent, rawText, unknown = []) {
     if (!intent || typeof intent !== 'object') return false;
     const before = mixSnapshot();
-    let recognized = false;
+    const vocalActions = [];
+    const voice = state.aiVoices.find(v => v.id === intent.aiVoiceId);
+    if (voice || intent.showVocal || intent.startSing || intent.convertFemaleVocal) {
+      document.getElementById('vocalStudioCard').classList.remove('hidden');
+      if (voice) {
+        state.aiVoiceId = voice.id;
+        renderVoiceSelect();
+        vocalActions.push(voice.name);
+      }
+      if (intent.startSing && !singRecording && !singCountTimer) toggleSingVocal();
+      vocalActions.push(rawVocalWavBlob ? 'Velg «Send til ElevenLabs» for ny stemme' : 'Vokalstudio åpnet');
+    }
+    let recognized = vocalActions.length > 0;
     if (Object.hasOwn(STYLE_LABELS, intent.style)) { applyStyle(intent.style, true); recognized = true; }
     if (Object.hasOwn(SCENES, intent.scene)) { applyScene(SCENES[intent.scene]); recognized = true; }
     for (const [field, lo, hi] of [['bpm',100,140], ['filterCutoff',260,16000], ['swing',0,0.32], ['spaceAmt',0,0.85], ['sidechain',0,1]]) {
@@ -2305,14 +2538,14 @@
     if (!recognized) return false;
 
     state.activeChordName = getBarChord(state.currentBar).name;
-    const changes = mixChanges(before, mixSnapshot());
+    const changes = mixChanges(before, mixSnapshot()).concat(vocalActions);
     if (macro) changes.push({ build: 'Bygg opp', drop: 'Drop', break: 'Break' }[macro]);
     const playingBackup = fallbackBlobUrl && !document.getElementById('fallbackAudio').paused;
     if (changes.length) {
       syncAllAudioParams();
       renderAllUI();
       flashStage(changes[0]);
-      if ((fallbackBlobUrl || backupRendering) && !state.playing) refreshBackup();
+
     }
     const message = changes.length ? changes.join(' · ') : 'Miksen har allerede disse innstillingene.';
     document.getElementById('commandFeedback').textContent = message
@@ -2391,8 +2624,25 @@
       const macro = s.match(/\b(drop|build|bygg|riser|break|breakdown|pause)\b/);
       if (macro) { intent.macro = /^(build|bygg|riser)$/.test(macro[1]) ? 'build' : macro[1] === 'drop' ? 'drop' : 'break'; understood = true; }
       if (/\b(?:riff|ny melodi|new melody)\b/.test(s)) { intent.newRiff = true; understood = true; }
+      const voice = state.aiVoices.find(v => {
+        const name = normalized(v.name).split(/[^a-z0-9]+/)[0];
+        return name && s.split(/[^a-z0-9]+/).includes(name);
+      });
+      const recorded = /\b(?:min vokal|egen vokal|sangspor|ai[- ]vokal|my vocal|kvinnevokal|female vocal|diva)\b/.test(s);
+      if (voice) intent.aiVoiceId = voice.id;
+      if (/\b(?:syng|sing|ta opp vokal|record vocal|ny vokal)\b/.test(s) && !/\b(?:ikke|uten|av|stopp|no|off)\b/.test(s)) {
+        intent.startSing = true;
+        understood = true;
+      }
       const ids = Object.keys(TRACK_WORDS).filter(id => TRACK_WORDS[id].test(s));
       const off = /\b(?:av|off|fjern|ta (?:bort|vekk|ut)|mute|remove|uten|without|stopp|ingen|no)\b/.test(s);
+      if (recorded || voice || (intent.startSing && ids.includes('vocal'))) {
+        if (ids.includes('vocal')) ids.splice(ids.indexOf('vocal'), 1);
+        ids.push('aiVocal');
+        intent.showVocal = !off;
+      } else if (off && ids.includes('vocal') && !s.includes('chop')) {
+        if (activeVocalBuffer) ids.push('aiVocal');
+      }
       const add = /\b(?:legg|add|pa|on|med|with|unmute|bytt|switch)\b/.test(s);
       const more = /\b(?:mer|mere|more|louder|hoyere|opp|ok)\b/.test(s);
       const less = /\b(?:mindre|less|quieter|lavere|senk|ned|demp)\b/.test(s);
@@ -2409,6 +2659,7 @@
         if (id === 'lead' && /\b(?:tom|clear)\b/.test(s)) { intent.clearLead = true; understood = true; continue; }
         if (soloList) intent.solo.push(id);
         const item = { id };
+        if (id === 'aiVocal' && (voice || /kvinnevokal|female|diva/.test(s))) item.mode = 'diva';
         if (action !== 'less' || explicitLevel) item.on = action !== 'off';
         if (explicitLevel) item.vol = Number(explicitLevel[1]) / 100;
         else if (action === 'less' || action === 'more') item.volDelta = action === 'more' ? 0.42 : -0.42;
@@ -2434,9 +2685,13 @@
   let pendingCommand = null;
   function processCommand(raw) {
     if (!raw || !raw.trim()) return;
+    if (/^(?:syng(?: vokal)?|sing|ta opp vokal|record vocal|ny vokal)$/i.test(raw.trim())) return parseLocalCommand(raw);
     const apiKey = state.apiKey;
-    if (!apiKey && !pendingCommand) return parseLocalCommand(raw);
-    const run = () => apiKey && state.apiKey === apiKey ? translateCommand(raw, apiKey) : parseLocalCommand(raw);
+    const proxy = getEffectiveProxyBase();
+    const useModel = apiKey || (proxy && serverHasGemini);
+    if (!useModel && !pendingCommand) return parseLocalCommand(raw);
+    const run = () => useModel && state.apiKey === apiKey && getEffectiveProxyBase() === proxy
+      ? translateCommand(raw, apiKey, proxy) : parseLocalCommand(raw);
     const next = (pendingCommand || Promise.resolve()).then(run, run);
     pendingCommand = next;
     const release = () => { if (pendingCommand === next) pendingCommand = null; };
@@ -2444,14 +2699,19 @@
     return next;
   }
 
-  async function translateCommand(raw, apiKey) {
+  async function translateCommand(raw, apiKey, proxy) {
     try {
       document.getElementById('commandFeedback').textContent = 'Tolker «' + raw + '» …';
       const tracks = Object.fromEntries(Object.entries(state.tracks).map(([id,t]) =>
         [id, { on: t.on, mode: t.mode, vol: t.vol, modes: t.modes.map(([mode]) => mode) }]));
-      const prompt = `Translate the user's music direction into one compact JSON patch. Apply the style or scene first, then ALL requested overrides. Omit unspecified fields. Use {} for unsupported requests. State: ${JSON.stringify({ ...mixSnapshot(), tracks, spaceAmt: state.spaceAmt })}.
-Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill|funk|peak; bpm? 100..140; key? Dm|Am|Gm|Fm|Em|Cm; prog? classic|video|french|piano90|studio54; filterCutoff? 260..16000; spaceAmt? 0..0.85; sidechain? 0..1; swing? 0..0.32; macro? build|drop|break; solo? array of track IDs; tracks? array of {id,on?,mode?,vol? (0..1.6),volDelta?}; clearLead?,newRiff? booleans. For more/less of a track use volDelta around +0.42/-0.42. For sparse or high-energy requests use a scene. User: ${raw}`;
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      const prompt = `Translate the user's music direction into one compact JSON patch. Apply the style or scene first, then ALL requested overrides. Omit unspecified fields. Use {} for unsupported requests. State: ${JSON.stringify({ bpm: state.bpm, key: state.keyId, prog: state.progId, tracks, spaceAmt: state.spaceAmt, swing: state.swing, sidechain: state.sidechain, filterCutoff: state.filterCutoff, voices: state.aiVoices })}.
+Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill|funk|peak; bpm? 100..140; key? Dm|Am|Gm|Fm|Em|Cm; prog? classic|video|french|piano90|studio54; filterCutoff? 260..16000; spaceAmt? 0..0.85; sidechain? 0..1; swing? 0..0.32; macro? build|drop|break; solo? array of track IDs; tracks? array of {id,on?,mode?,vol? (0..1.6),volDelta?}; clearLead?,newRiff?,showVocal? booleans; aiVoiceId? from voices. Distinguish vocal chops (vocal) from recorded singing (aiVocal). For more/less of a track use volDelta around +0.42/-0.42. For sparse or high-energy requests use a scene. User: ${raw}`;
+      const res = proxy ? await fetch(proxy + '/api/gemini/command', {
+        method: 'POST',
+        signal: AbortSignal.timeout(5000),
+        headers: { 'Content-Type': 'application/json', ...(apiKey ? { 'x-gemini-key': apiKey } : {}) },
+        body: JSON.stringify({ prompt })
+      }) : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         signal: AbortSignal.timeout(5000),
         headers: { 'Content-Type': 'application/json' },
@@ -2462,10 +2722,13 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       });
       if (!res.ok) throw new Error('Gemini HTTP ' + res.status);
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.text;
       if (text) {
         const parsed = JSON.parse(text);
-        if (applyIntentObject(parsed, raw)) return;
+        if (parsed && typeof parsed === 'object') {
+          delete parsed.startSing;
+          if (applyIntentObject(parsed, raw)) return;
+        }
       }
     } catch (err) {
       logJson('ai.fallback', { reason: String(err.message || err) });
@@ -2543,6 +2806,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     }
 
     btn.addEventListener('click', () => {
+      if (humOpening || humStream || singOpening || singStream) return;
       if (listening && rec) {
         try { rec.stop(); } catch (e) {}
         return;
@@ -2612,6 +2876,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   // ---- HUM-TO-MELODY (FAST iOS-SAFE NORMALIZED AUTOCORRELATION PITCH DETECTOR) ----
+  let humOpening = false;
   let humStream = null;
   let humSource = null;
   let humAnalyser = null;
@@ -2699,6 +2964,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   function stopHumGraph() {
+    humOpening = false;
     clearInterval(humInterval);
     humInterval = null;
     try { if (humSource) humSource.disconnect(); } catch (e) {}
@@ -2715,6 +2981,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   async function toggleHumRecording() {
+    if (humOpening || singOpening || singStream || listening) return;
     const btn = document.getElementById('humBtn');
     const wrap = document.getElementById('humBarWrap');
     const meter = document.getElementById('humMeterFill');
@@ -2737,6 +3004,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     }
 
     try {
+      humOpening = true;
       // Switch iOS audioSession to play-and-record BEFORE requesting getUserMedia!
       setMicDuck(true);
       const eng = ensureAudio();
@@ -2754,6 +3022,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
         }
       });
 
+      humOpening = false;
       humSource = eng.ctx.createMediaStreamSource(humStream);
       humAnalyser = eng.ctx.createAnalyser();
       humAnalyser.fftSize = 2048;
@@ -2832,7 +3101,9 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     const grouped = [];
     let last = null;
     for (const s of humNotesRaw) {
-      const slot = Math.floor(s.t / stepDurSec) % 32;
+      const slot = Math.floor(s.t / stepDurSec);
+      if (slot >= 32) break;
+      if (last && slot === last.step) continue;
       if (last && last.semi === s.semi && (slot - last.step <= 2)) {
         last.dur = Math.min(4, (slot - last.step) + 1);
       } else {
@@ -2856,6 +3127,402 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     showVoiceStatus(`Lagret ${state.topline.length} nynnede toner på Melodi-sporet!`);
     flashStage(`${state.topline.length} NYE TONER!`);
     if (!state.playing) togglePlay();
+  }
+
+  // ---- FULL STUDIO SINGING RECORDER & AI FEMALE VOCAL CONVERTER (ELEVENLABS STS) ----
+  let singStream = null;
+  let singSource = null;
+  let singProc = null;
+  let singSink = null;
+  let singChunks = [];
+  let singSampleRate = 48000;
+  let recordFrom = null;
+  let singOpening = false;
+  let singRecording = false;
+  let singCountTimer = null;
+  let singStopTimer = null;
+
+  function computeWaveformPeaks(buffer, bars = 64) {
+    if (!buffer) return [];
+    const data = buffer.getChannelData(0);
+    const step = Math.max(1, Math.floor(data.length / bars));
+    const peaks = [];
+    for (let i = 0; i < bars; i++) {
+      let max = 0;
+      const start = i * step;
+      const end = Math.min(data.length, start + step);
+      for (let j = start; j < end; j++) {
+        const a = Math.abs(data[j]);
+        if (a > max) max = a;
+      }
+      peaks.push(max);
+    }
+    return peaks;
+  }
+
+  function drawVocalWaveform() {
+    const c = document.getElementById('vocalWaveCanvas');
+    if (!c || !c.getContext) return;
+    const rect = c.getBoundingClientRect();
+    const w = Math.max(200, rect.width || 320);
+    const h = Math.max(36, rect.height || 44);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
+      c.width = Math.floor(w * dpr);
+      c.height = Math.floor(h * dpr);
+    }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    if (!vocalWavePeaks.length) {
+      g.fillStyle = 'rgba(255,255,255,0.28)';
+      g.font = '12px sans-serif';
+      g.fillText('Ingen vokal tatt opp ennå — trykk Syng vokal', 10, h * 0.62);
+      return;
+    }
+
+    const cycleBars = state.vocalBars === 2 ? 2 : 4;
+    const playProgress = state.playing
+      ? (((state.currentBar % cycleBars) * 16 + state.currentStep) / (cycleBars * 16))
+      : -1;
+
+    const bw = w / vocalWavePeaks.length;
+    vocalWavePeaks.forEach((pk, idx) => {
+      const barH = Math.max(3, pk * (h - 8));
+      const x = idx * bw + 1;
+      const y = (h - barH) * 0.5;
+      const isPast = playProgress >= 0 && (idx / vocalWavePeaks.length) <= playProgress;
+      g.fillStyle = state.vocalIsAi
+        ? (isPast ? '#38e8ff' : '#f59e0b')
+        : (isPast ? '#ff4fd8' : '#a855f7');
+      g.fillRect(x, y, Math.max(2, bw - 2), barH);
+    });
+
+    if (playProgress >= 0) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(playProgress * w, 0, 2, h);
+    }
+  }
+
+  function renderVoiceSelect() {
+    const sel = document.getElementById('aiVoiceSelect');
+    if (!sel) return;
+    sel.innerHTML = '';
+    state.aiVoices.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = v.name;
+      if (v.id === state.aiVoiceId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const badge = document.getElementById('elevenModeBadge');
+    if (badge) {
+      const proxy = getEffectiveProxyBase();
+      if (proxy && serverHasEleven) badge.textContent = 'Studio-server aktiv (CORS-fri)';
+      else if (state.elevenKey && proxy) badge.textContent = 'ElevenLabs + Proxy klar';
+      else if (state.elevenKey) badge.textContent = 'ElevenLabs-nøkkel klar';
+      else badge.textContent = 'Venter på nøkkel/server';
+    }
+  }
+
+  function stopSingGraph() {
+    recordFrom = null;
+    singOpening = false;
+    clearTimeout(singCountTimer);
+    clearTimeout(singStopTimer);
+    singCountTimer = null;
+    singStopTimer = null;
+    singRecording = false;
+    try { if (singSource) singSource.disconnect(); } catch (e) {}
+    try { if (singProc) singProc.disconnect(); } catch (e) {}
+    try { if (singSink) singSink.disconnect(); } catch (e) {}
+    singSource = null; singProc = null; singSink = null;
+    if (singStream) {
+      singStream.getTracks().forEach(tr => tr.stop());
+      singStream = null;
+    }
+    setMicDuck(false);
+    const btn = document.getElementById('singVocalBtn');
+    if (btn) btn.textContent = 'Syng vokal';
+  }
+
+  function finalizeSungTake(audioCtx) {
+    if (!singChunks.length) {
+      showVoiceStatus('Ingen lyd fanget opp under vokalopptaket — prøv igjen.', true);
+      return;
+    }
+    const totalLen = singChunks.reduce((acc, a) => acc + a.length, 0);
+    const merged = new Float32Array(totalLen);
+    let off = 0;
+    for (const chunk of singChunks) {
+      merged.set(chunk, off);
+      off += chunk.length;
+    }
+
+    // Trim ~55ms hardware mic input latency and align cleanly to exact 2 or 4 bars!
+    const latencySamples = Math.min(Math.floor(merged.length * 0.15), Math.floor(singSampleRate * 0.055));
+    const trimmed = merged.subarray(latencySamples);
+    const barSec = (60 / state.bpm) * 4;
+    const actualSec = trimmed.length / singSampleRate;
+    const bars = actualSec < barSec * 2.6 ? 2 : 4;
+
+    const targetSamples = Math.floor(barSec * bars * singSampleRate);
+
+    // Normalize vocal cleanly to -1 dB with gentle fade-in/out (zero click on loop!)
+    let peak = 0;
+    for (let i = 0; i < trimmed.length; i++) {
+      const a = Math.abs(trimmed[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak < 0.004) {
+      showVoiceStatus('Opptaket var helt stille — sjekk mikrofonen og syng litt tydeligere!', true);
+      return;
+    }
+    const normGain = Math.min(6.0, 0.88 / peak);
+    const finalBuf = audioCtx.createBuffer(1, targetSamples, singSampleRate);
+    const out = finalBuf.getChannelData(0);
+    const copyLen = Math.min(trimmed.length, targetSamples);
+    const fadeLen = Math.min(Math.floor(singSampleRate * 0.015), Math.floor(copyLen / 4));
+    for (let i = 0; i < copyLen; i++) {
+      let env = 1;
+      if (i < fadeLen) env = i / fadeLen;
+      else if (i > copyLen - fadeLen) env = (copyLen - i) / fadeLen;
+      out[i] = Math.max(-1, Math.min(1, trimmed[i] * normGain * env));
+    }
+
+    state.vocalBars = bars;
+    rawVocalBuffer = finalBuf;
+    rawVocalWavBlob = encodeWav([out], [out], targetSamples, singSampleRate);
+    activeVocalBuffer = finalBuf;
+    state.vocalIsAi = false;
+    state.vocalLabel = `Din vokal (${bars} takter)`;
+    state.tracks.aiVocal.on = true;
+    vocalWavePeaks = computeWaveformPeaks(activeVocalBuffer, 64);
+
+    document.getElementById('vocalStudioCard').classList.remove('hidden');
+    document.getElementById('vocalStudioBadge').textContent = 'Din vokal';
+    document.getElementById('vocalStudioInfo').textContent = `${bars} takter tatt opp · looper i takt`;
+    drawVocalWaveform();
+    renderTracksGrid();
+    flashStage('VOKAL TATT OPP!');
+    logJson('vocal.recorded', { bars, bpm: state.bpm, seconds: Number((targetSamples / singSampleRate).toFixed(2)) });
+
+    // Auto-convert immediately to female studio vocal if ElevenLabs / Studio Server is connected!
+    const autoOn = document.getElementById('autoAiVocalToggle')?.checked;
+    if (autoOn && (state.elevenKey || (getEffectiveProxyBase() && serverHasEleven))) {
+      convertVocalToAi();
+    } else {
+      showVoiceStatus(`Vokal-loop (${bars} takter) kjører i takt! Legg inn ElevenLabs-nøkkel under Lagre & Del for 1-trykks ekte kvinnevokal.`);
+    }
+  }
+
+  async function toggleSingVocal() {
+    const btn = document.getElementById('singVocalBtn');
+    const card = document.getElementById('vocalStudioCard');
+    if (singOpening || humStream || humOpening || listening) return;
+
+    if (singStream) {
+      const ctxRef = engine?.ctx;
+      const hadChunks = singChunks.length > 0;
+      stopSingGraph();
+      if (hadChunks && ctxRef) finalizeSungTake(ctxRef);
+      else showVoiceStatus('Opptak avbrutt.');
+      singChunks = [];
+      return;
+    }
+
+    card.classList.remove('hidden');
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      showVoiceStatus('Mikrofon-opptak krever vanlig Safari/Chrome på https-lenke (ikke innebygd visning).', true);
+      return;
+    }
+
+    try {
+      singOpening = true;
+      setMicDuck(true);
+      const eng = ensureAudio();
+      setIosAudioSession('play-and-record');
+      if (eng.ctx.state !== 'running') await eng.ctx.resume().catch(() => {});
+
+      singStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+      });
+
+      singOpening = false;
+      eng.stopVocalLoop();
+      singSampleRate = eng.ctx.sampleRate;
+      singChunks = [];
+      singSource = eng.ctx.createMediaStreamSource(singStream);
+      singProc = eng.ctx.createScriptProcessor(2048, 1, 1);
+      singSink = eng.ctx.createGain();
+      singSink.gain.value = 0;
+
+      singProc.onaudioprocess = (ev) => {
+        if (!singRecording) return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        singChunks.push(new Float32Array(ch));
+      };
+      singSource.connect(singProc);
+      singProc.connect(singSink);
+      singSink.connect(eng.ctx.destination);
+
+      if (!state.playing) togglePlay();
+      btn.textContent = 'Stopp opptak';
+
+      // Arm the next downbeat with enough time for the singer to get ready.
+      const beat = 60 / state.bpm;
+      recordFrom = nextNoteTime + ((16 - schedStep) % 16) * beat / 4;
+      if (recordFrom - eng.ctx.currentTime < beat * 1.5) recordFrom += beat * 4;
+      const countIn = () => {
+        if (recordFrom === null || !singStream) return;
+        const remaining = recordFrom - eng.ctx.currentTime;
+        const count = Math.max(1, Math.ceil(remaining / beat));
+        flashStage('SYNG OM ' + count);
+        showVoiceStatus('● Opptaket starter på første slag om ' + count + ' …');
+        singCountTimer = setTimeout(countIn, Math.max(30, (remaining - (count - 1) * beat) * 1000));
+      };
+      countIn();
+    } catch (e) {
+      stopSingGraph();
+      showVoiceStatus('Kunne ikke starte vokalopptak (' + String(e.name || e.message || e) + '). Gi Safari mikrofontillatelse.', true);
+    }
+  }
+
+  async function convertVocalToAi() {
+    if (!rawVocalWavBlob) {
+      showVoiceStatus('Syng inn en vokal først (trykk Syng vokal), så gjør AI den om til kvinnevokal!', true);
+      return;
+    }
+    const proxyBase = getEffectiveProxyBase();
+    const hasServerKey = !!(proxyBase && serverHasEleven);
+    if (!state.elevenKey && !hasServerKey) {
+      switchTab('export');
+      showVoiceStatus('Lim inn en ElevenLabs API-nøkkel (eller koble til Studio-proxy) under Lagre & Del for ekte AI-kvinnevokal!', true);
+      return;
+    }
+
+    const btn = document.getElementById('convertAiVocalBtn');
+    const take = rawVocalWavBlob;
+    const voiceId = state.aiVoiceId || '21m00Tcm4TlvDq8ikWAM';
+    const voiceObj = state.aiVoices.find(v => v.id === voiceId);
+    const voiceName = voiceObj ? voiceObj.name.split('—')[0].trim() : 'AI Kvinne';
+
+    btn.disabled = true;
+    btn.textContent = 'Genererer…';
+    flashStage('AI GENERERER VOKAL…');
+    showVoiceStatus(`● Gjør stemmen din om til ${voiceName} via ElevenLabs Speech-to-Speech…`);
+
+    try {
+      const formData = new FormData();
+      formData.append('audio', rawVocalWavBlob, 'sung-vocal.wav');
+      formData.append('model_id', 'eleven_multilingual_sts_v2');
+      formData.append('voice_settings', JSON.stringify({
+        stability: 0.42,
+        similarity_boost: 0.84,
+        style: 0.35,
+        use_speaker_boost: true
+      }));
+
+      const useProxy = !!(proxyBase && (state.proxyUrl || serverHasEleven));
+      const url = useProxy
+        ? `${proxyBase}/api/elevenlabs/sts/${encodeURIComponent(voiceId)}`
+        : `https://api.elevenlabs.io/v1/speech-to-speech/${encodeURIComponent(voiceId)}`;
+
+      const headers = {};
+      if (state.elevenKey) headers['xi-api-key'] = state.elevenKey;
+
+      const res = await fetch(url, { method: 'POST', headers, body: formData });
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+      }
+      const arrBuf = await res.arrayBuffer();
+      const eng = ensureAudio();
+      const decoded = await eng.ctx.decodeAudioData(arrBuf.slice(0));
+
+      if (take !== rawVocalWavBlob || voiceId !== state.aiVoiceId) return;
+      activeVocalBuffer = decoded;
+      state.vocalIsAi = true;
+      state.vocalLabel = `${voiceName} (AI)`;
+      state.tracks.aiVocal.on = true;
+      state.tracks.aiVocal.mode = 'diva';
+      vocalWavePeaks = computeWaveformPeaks(decoded, 64);
+
+      document.getElementById('vocalStudioBadge').textContent = `AI: ${voiceName}`;
+      document.getElementById('vocalStudioInfo').textContent = `Studio kvinnevokal aktiv · ${state.vocalBars} takter loop`;
+      drawVocalWaveform();
+      renderTracksGrid();
+      flashStage(`${voiceName.toUpperCase()} LIVE!`);
+      showVoiceStatus(`Ferdig! ${voiceName} synger nå melodien din live i takt med disco-beatet!`);
+      logJson('vocal.ai_converted', { engine: 'elevenlabs_sts', voice: voiceName, voiceId, bars: state.vocalBars });
+      if (!state.playing) togglePlay();
+    } catch (err) {
+      const msg = String(err.message || err);
+      const isCors = /failed to fetch|load failed|networkerror|cors/i.test(msg);
+      showVoiceStatus(
+        isCors
+          ? 'Nettleseren blokkerte direkte ElevenLabs-kall (CORS). Kjør Studio-serveren (server.js) eller legg inn din gratis Cloudflare Worker proxy-URL under Lagre & Del!'
+          : 'AI-vokal feilet: ' + msg,
+        true
+      );
+      logJson('vocal.ai_error', { error: msg, corsLikely: isCors });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Send til ElevenLabs';
+    }
+  }
+
+  async function fetchElevenVoices() {
+    const proxyBase = getEffectiveProxyBase();
+    if (!state.elevenKey && !(proxyBase && serverHasEleven)) {
+      showVoiceStatus('Legg inn ElevenLabs API-nøkkel først.', true);
+      return;
+    }
+    try {
+      const useProxy = !!(proxyBase && (state.proxyUrl || serverHasEleven));
+      const url = useProxy ? `${proxyBase}/api/elevenlabs/voices` : 'https://api.elevenlabs.io/v1/voices';
+      const headers = state.elevenKey ? { 'xi-api-key': state.elevenKey } : {};
+      const res = await fetch(url, { headers });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (Array.isArray(data.voices) && data.voices.length) {
+        // Put female voices first for disco diva workflow!
+        const sorted = [...data.voices].sort((a, b) => {
+          const af = (a.labels?.gender || '').toLowerCase() === 'female' ? 0 : 1;
+          const bf = (b.labels?.gender || '').toLowerCase() === 'female' ? 0 : 1;
+          return af - bf;
+        });
+        state.aiVoices = sorted.slice(0, 30).map(v => ({
+          id: v.voice_id,
+          name: `${v.name}${v.labels?.gender ? ' (' + v.labels.gender + ')' : ''}`
+        }));
+        if (!state.aiVoices.some(v => v.id === state.aiVoiceId)) state.aiVoiceId = state.aiVoices[0].id;
+        renderVoiceSelect();
+        showVoiceStatus(`Hentet ${state.aiVoices.length} stemmer fra ElevenLabs!`);
+      }
+    } catch (err) {
+      showVoiceStatus('Kunne ikke hente stemmeliste (' + String(err.message || err) + '). Standard kvinnestemmer er fortsatt klare!', true);
+    }
+  }
+
+  async function probeStudioServer() {
+    serverHasEleven = false;
+    serverHasGemini = false;
+    const base = getEffectiveProxyBase();
+    if (!base) return;
+    try {
+      const res = await fetch(`${base}/api/health`);
+      if (!res.ok) return;
+      const info = await res.json();
+      if (info && info.ok && base === getEffectiveProxyBase()) {
+        serverHasEleven = !!info.hasElevenLabs;
+        serverHasGemini = !!info.hasGemini;
+        renderVoiceSelect();
+        syncSlidersUI();
+        logJson('studio.server_connected', { base, hasElevenLabs: serverHasEleven, hasGemini: serverHasGemini });
+      }
+    } catch (e) {}
   }
 
   function generateDemoRiff() {
@@ -3020,6 +3687,9 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   let backupRevision = 0;
   let backupRendering = false;
   let backupTimer;
+  function updateBackupMix() {
+    if (!state.playing && (fallbackBlobUrl || backupRendering)) refreshBackup();
+  }
   function refreshBackup() {
     const revision = ++backupRevision;
     backupRendering = true;
@@ -3121,6 +3791,8 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     const tracks = [];
 
     function buildTrack(events) {
+      // Keep swung note tails inside the four-bar loop.
+      for (const event of events) event.tick = Math.min(event.tick, 64 * stepTicks);
       events.sort((a, b) => a.tick - b.tick || a.order - b.order);
       const bytes = [];
       let prev = 0;
@@ -3128,7 +3800,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
         bytes.push(...vlq(Math.max(0, ev.tick - prev)), ...ev.data);
         prev = ev.tick;
       });
-      bytes.push(0x00, 0xFF, 0x2F, 0x00);
+      bytes.push(...vlq(Math.max(0, 64 * stepTicks - prev)), 0xFF, 0x2F, 0x00);
       return bytes;
     }
 
@@ -3137,17 +3809,21 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       { tick: 0, order: 0, data: [0xFF, 0x51, 0x03, (tempoUsec >> 16) & 0xFF, (tempoUsec >> 8) & 0xFF, tempoUsec & 0xFF] }
     ]));
 
+    const audible = id => state.tracks[id].on && state.tracks[id].vol > 0;
+    const velocity = (id, base) => clamp(Math.round(base * state.tracks[id].vol), 1, 127);
+    const tickAt = step => Math.round((step + (step % 2 ? state.swing * 0.55 : 0)) * stepTicks);
+
     // Chords track (respects active mode & rhythm!)
-    if (state.tracks.chords.on) {
+    if (audible('chords')) {
       const chordEv = [];
       const hits = getChordHits(state.tracks.chords.mode);
       const durSteps = state.tracks.chords.mode === 'organ' ? 3 : 2;
       for (let bar = 0; bar < 4; bar++) {
         const ch = getBarChord(bar);
         hits.forEach(st => {
-          const tick = (bar * 16 + st) * stepTicks;
+          const tick = tickAt(bar * 16 + st);
           ch.midis.forEach(m => {
-            chordEv.push({ tick, order: 1, data: [0x90, m, 94] });
+            chordEv.push({ tick, order: 1, data: [0x90, m, velocity('chords', 94)] });
             chordEv.push({ tick: tick + stepTicks * durSteps, order: 0, data: [0x80, m, 0] });
           });
         });
@@ -3156,15 +3832,15 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     }
 
     // Bass track (includes full octave + 5th + 7th walk)
-    if (state.tracks.bass.on) {
+    if (audible('bass')) {
       const bassEv = [];
       for (let bar = 0; bar < 4; bar++) {
         const ch = getBarChord(bar);
         for (let st = 0; st < 16; st++) {
           if (!state.patterns.bass[st]) continue;
           const m = getBassMidiForStep(ch, st, bar);
-          const tick = (bar * 16 + st) * stepTicks;
-          bassEv.push({ tick, order: 1, data: [0x91, m, 108] });
+          const tick = tickAt(bar * 16 + st);
+          bassEv.push({ tick, order: 1, data: [0x91, m, velocity('bass', 108)] });
           bassEv.push({ tick: tick + stepTicks, order: 0, data: [0x81, m, 0] });
         }
       }
@@ -3172,22 +3848,22 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     }
 
     // Drums & Tambourine track (ch 10 / 0x99)
-    if (state.tracks.drums.on || state.tracks.tambourine.on) {
+    if (audible('drums') || audible('tambourine')) {
       const drumEv = [];
       for (let bar = 0; bar < 4; bar++) {
         for (let st = 0; st < 16; st++) {
-          const tick = (bar * 16 + st) * stepTicks;
+          const tick = tickAt(bar * 16 + st);
           const pushDrum = (note, vel) => {
-            drumEv.push({ tick, order: 1, data: [0x99, note, vel] });
+            drumEv.push({ tick, order: 1, data: [0x99, note, velocity(note === 54 ? 'tambourine' : 'drums', vel)] });
             drumEv.push({ tick: tick + 60, order: 0, data: [0x89, note, 0] });
           };
-          if (state.tracks.drums.on) {
+          if (audible('drums')) {
             if (state.patterns.kick[st]) pushDrum(36, 118);
             if (state.patterns.clap[st]) pushDrum(39, 104);
             if (state.patterns.hat[st]) pushDrum(42, 82);
             if (state.patterns.openHat[st]) pushDrum(46, 90);
           }
-          if (state.tracks.tambourine.on && (state.tracks.tambourine.mode === 'fast' || state.patterns.tambourine[st])) {
+          if (audible('tambourine') && (state.tracks.tambourine.mode === 'fast' || state.patterns.tambourine[st])) {
             pushDrum(54, 78);
           }
         }
@@ -3196,15 +3872,15 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     }
 
     // Arp track (ch 3)
-    if (state.tracks.arp.on) {
+    if (audible('arp')) {
       const arpEv = [];
       let cur = 0;
       for (let bar = 0; bar < 4; bar++) {
         const ch = getBarChord(bar);
         for (let st = 0; st < 16; st++) {
-          const tick = (bar * 16 + st) * stepTicks;
-          const m = ch.midis[cur % ch.midis.length] + 12;
-          arpEv.push({ tick, order: 1, data: [0x93, m, 88] });
+          const tick = tickAt(bar * 16 + st);
+          const m = ch.midis[arpIndex(ch.midis, cur)] + 12;
+          arpEv.push({ tick, order: 1, data: [0x93, m, velocity('arp', 88)] });
           arpEv.push({ tick: tick + Math.floor(stepTicks * 0.8), order: 0, data: [0x83, m, 0] });
           cur++;
         }
@@ -3213,17 +3889,40 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     }
 
     // Topline track (ch 2, auto-transposed!)
-    if (state.tracks.lead.on && state.topline.length) {
+    if (audible('lead') && state.topline.length) {
       const leadEv = [];
       for (let rep = 0; rep < 2; rep++) {
         state.topline.forEach(n => {
-          const tick = (rep * 32 + n.step) * stepTicks;
+          const tick = tickAt(rep * 32 + n.step);
           const m = getToplineMidi(n);
-          leadEv.push({ tick, order: 1, data: [0x92, m, 104] });
+          leadEv.push({ tick, order: 1, data: [0x92, m, velocity('lead', 104)] });
           leadEv.push({ tick: tick + (n.dur || 2) * stepTicks, order: 0, data: [0x82, m, 0] });
         });
       }
       tracks.push(buildTrack(leadEv));
+    }
+
+    function addPart(id, channel, steps, notesAt, length, instrument) {
+      const events = [{ tick: 0, order: 0, data: [0xC0 + channel, instrument] }];
+      for (let bar = 0; bar < 4; bar++) {
+        const notes = getBarChord(bar).midis;
+        for (const step of steps) {
+          const tick = tickAt(16 * bar + step);
+          for (const note of notesAt(notes, step)) {
+            events.push({ tick, order: 1, data: [0x90 + channel, note + 12, velocity(id, 100)] });
+            events.push({ tick: tick + length, order: 0, data: [0x80 + channel, note + 12, 0] });
+          }
+        }
+      }
+      tracks.push(buildTrack(events));
+    }
+    if (audible('texture')) {
+      const mode = state.tracks.texture.mode;
+      if (mode !== 'strings') addPart('texture', 4, guitarSteps, notes => notes.slice(1, 4), 84, 28);
+      if (mode !== 'guitar') addPart('texture', 5, [0], notes => notes, 15 * stepTicks, 48);
+    }
+    if (audible('vocal')) {
+      addPart('vocal', 6, vocalSteps, (notes, step) => [notes[step % notes.length]], 2 * stepTicks, 54);
     }
 
     const totalBytes = [];
@@ -3264,12 +3963,16 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       saveB.type = 'button'; saveB.className = 'pill-btn flex-1'; saveB.textContent = 'Lagre';
       saveB.onclick = () => {
         const snap = deepClone({
-          bpm: state.bpm, swing: state.swing, sidechain: state.sidechain,
+          bpm: state.bpm, swing: state.swing, sidechain: state.sidechain, filterQ: state.filterQ,
           spaceAmt: state.spaceAmt, keyId: state.keyId, progId: state.progId,
           styleId: state.styleId, filterCutoff: state.filterCutoff,
           tracks: state.tracks, patterns: state.patterns, topline: state.topline
         });
-        try { localStorage.setItem('disco_studio_v2_slot_' + i, JSON.stringify(snap)); } catch (e) {}
+        try { localStorage.setItem('disco_studio_v2_slot_' + i, JSON.stringify(snap)); }
+        catch (e) {
+          document.getElementById('exportStatus').textContent = 'Nettleseren kunne ikke lagre idéen lokalt.';
+          return;
+        }
         renderSlots();
         flashStage(`LAGRET IDÉ ${i}`);
       };
@@ -3281,6 +3984,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       loadB.onclick = () => {
         if (!saved) return;
         const copy = deepClone(saved);
+        copy.tracks = { ...state.tracks, ...copy.tracks };
         Object.assign(state, copy);
         state.activeChordName = getBarChord(state.currentBar).name;
         syncAllAudioParams();
@@ -3570,6 +4274,30 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     // 3D Rotating Mirrorball + Volumetric Disco Beams
     drawMirrorball(w, h, theme, kickEnergy);
 
+    // 3D Glowing AI Vocal Energy Ribbon across the stage when your sung/AI vocal is active!
+    if (activeVocalBuffer && state.tracks.aiVocal && state.tracks.aiVocal.on && vocalWavePeaks.length) {
+      vocalEnergy = Math.max(vocalEnergy * 0.88, trackMeters.aiVocal || 0);
+      stageCtx.save();
+      stageCtx.globalCompositeOperation = 'lighter';
+      stageCtx.beginPath();
+      const pts = 48;
+      for (let i = 0; i <= pts; i++) {
+        const u = i / pts;
+        const pIdx = Math.min(vocalWavePeaks.length - 1, Math.floor(u * vocalWavePeaks.length));
+        const amp = (vocalWavePeaks[pIdx] || 0.05) * (18 + vocalEnergy * 34);
+        const x = u * w;
+        const y = h * 0.45 + Math.sin(u * Math.PI * 6 + phase * 3.2) * amp;
+        if (i === 0) stageCtx.moveTo(x, y);
+        else stageCtx.lineTo(x, y);
+      }
+      stageCtx.strokeStyle = state.vocalIsAi ? '#fbbf24' : '#ff4fd8';
+      stageCtx.lineWidth = 2 + vocalEnergy * 2.5;
+      stageCtx.globalAlpha = 0.45 + vocalEnergy * 0.48;
+      stageCtx.stroke();
+      stageCtx.restore();
+      drawVocalWaveform();
+    }
+
     // Drop Shockwave Ring
     if (shockwave > 0.05) {
       stageCtx.save();
@@ -3640,6 +4368,8 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   function renderTracksGrid() {
+    updateBackupMix();
+    engine?.setVocalVolume(state.tracks.aiVocal?.on ? state.tracks.aiVocal.vol : 0);
     const grid = document.getElementById('tracksGrid');
     grid.innerHTML = '';
     Object.entries(state.tracks).forEach(([id, tr]) => {
@@ -3697,7 +4427,9 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       pct.textContent = Math.round(tr.vol * 100) + '%';
       slider.oninput = () => {
         tr.vol = Number(slider.value) / 100;
+        if (id === 'aiVocal' && tr.on) engine?.setVocalVolume(tr.vol);
         pct.textContent = slider.value + '%';
+        updateBackupMix();
       };
       volRow.append(slider, pct);
       tile.appendChild(volRow);
@@ -3707,6 +4439,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   function renderMelodyRoll() {
+    updateBackupMix();
     const roll = document.getElementById('melodyRoll');
     if (!roll) return;
     roll.innerHTML = '';
@@ -3813,6 +4546,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   function renderStepMatrix() {
+    updateBackupMix();
     const wrap = document.getElementById('stepMatrix');
     wrap.innerHTML = '';
     const rows = [
@@ -3848,6 +4582,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   }
 
   function syncSlidersUI() {
+    updateBackupMix();
     document.getElementById('sliderBpm').value = state.bpm;
     document.getElementById('valBpm').textContent = state.bpm + ' BPM';
     document.getElementById('sliderSwing').value = Math.round(state.swing * 100);
@@ -3860,7 +4595,8 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     document.getElementById('valMaster').textContent = Math.round(state.masterVol * 100) + '%';
     document.getElementById('hudFilter').textContent = `Filter ${Math.round(state.filterCutoff)} Hz · Rom ${Math.round(state.spaceAmt * 100)}%`;
     document.querySelectorAll('#styleRow .vibe-pill').forEach(b => b.classList.toggle('active', b.dataset.style === state.styleId));
-    document.getElementById('aiModeBadge').textContent = state.apiKey ? 'Gemini API klar' : 'Lokal parser aktiv';
+    document.getElementById('aiModeBadge').textContent = (state.apiKey || serverHasGemini) ? 'Gemini AI aktiv' : 'Lokal parser aktiv';
+    renderVoiceSelect();
   }
 
   function renderAllUI() {
@@ -3955,7 +4691,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   });
 
   document.querySelectorAll('#quickCmdRow .pill-btn').forEach(btn => {
-    btn.addEventListener('click', () => processCommand(btn.dataset.cmd));
+    btn.addEventListener('click', () => parseLocalCommand(btn.dataset.cmd));
   });
 
   document.getElementById('cmdForm').addEventListener('submit', (e) => {
@@ -4028,6 +4764,55 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     renderJsonLog();
   });
 
+  document.getElementById('singVocalBtn').addEventListener('click', toggleSingVocal);
+  document.getElementById('convertAiVocalBtn').addEventListener('click', convertVocalToAi);
+  document.getElementById('clearVocalTakeBtn').addEventListener('click', () => {
+    if (singCountTimer || singRecording) stopSingGraph();
+    singChunks = [];
+    engine?.stopVocalLoop();
+    rawVocalBuffer = null;
+    rawVocalWavBlob = null;
+    activeVocalBuffer = null;
+    vocalWavePeaks = [];
+    state.vocalIsAi = false;
+    state.vocalLabel = '';
+    hideVoiceStatus();
+    document.getElementById('vocalStudioBadge').textContent = 'Vokalstudio';
+    document.getElementById('vocalStudioInfo').textContent = 'Opptak slettet — trykk Syng vokal';
+    drawVocalWaveform();
+    updateBackupMix();
+    flashStage('VOKAL SLETTET');
+  });
+  document.getElementById('aiVoiceSelect').addEventListener('change', (e) => {
+    state.aiVoiceId = e.target.value;
+    try { localStorage.setItem('disco_studio_voice_id', state.aiVoiceId); } catch (err) {}
+    if (rawVocalWavBlob) showVoiceStatus('Stemme valgt. Trykk «Send til ElevenLabs» for å konvertere opptaket.');
+  });
+
+  if (state.elevenKey) document.getElementById('elevenKeyInput').value = state.elevenKey;
+  if (state.proxyUrl) document.getElementById('proxyUrlInput').value = state.proxyUrl;
+  document.getElementById('saveElevenBtn').addEventListener('click', () => {
+    state.elevenKey = document.getElementById('elevenKeyInput').value.trim();
+    try { localStorage.setItem('disco_studio_eleven_key', state.elevenKey); } catch (e) {}
+    renderVoiceSelect();
+    toast(state.elevenKey ? 'ElevenLabs-nøkkel lagret lokalt!' : 'ElevenLabs-nøkkel fjernet');
+  });
+  document.getElementById('clearElevenBtn').addEventListener('click', () => {
+    state.elevenKey = '';
+    document.getElementById('elevenKeyInput').value = '';
+    try { localStorage.removeItem('disco_studio_eleven_key'); } catch (e) {}
+    renderVoiceSelect();
+    toast('ElevenLabs-nøkkel fjernet');
+  });
+  document.getElementById('loadVoicesBtn').addEventListener('click', fetchElevenVoices);
+  document.getElementById('saveProxyBtn').addEventListener('click', () => {
+    state.proxyUrl = document.getElementById('proxyUrlInput').value.trim().replace(/\/+$/, '');
+    try { localStorage.setItem('disco_studio_proxy_url', state.proxyUrl); } catch (e) {}
+    probeStudioServer();
+    renderVoiceSelect();
+    toast(state.proxyUrl ? 'Studio-proxy lagret!' : 'Proxy fjernet');
+  });
+
   if (state.apiKey) document.getElementById('apiKeyInput').value = state.apiKey;
   document.getElementById('saveKeyBtn').addEventListener('click', () => {
     state.apiKey = document.getElementById('apiKeyInput').value.trim();
@@ -4069,9 +4854,12 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   // Init
   setupSpeechUI();
   renderAllUI();
+  renderVoiceSelect();
+  drawVocalWaveform();
   resizeCanvas();
+  probeStudioServer();
   logJson('session.init', {
-    app: 'Disco Studio 2.1',
+    app: 'Neon Disco Studio 3.1',
     key: state.keyId,
     bpm: state.bpm,
     tracks: Object.keys(state.tracks).length

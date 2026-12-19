@@ -17,7 +17,12 @@ assert(htmlA.includes('https://www.gstatic.com/antigravity/web/dev/tailwindcss.m
 assert(htmlA.includes('themechange'), 'Must listen for themechange');
 
 const externalUrls = [...new Set([...htmlA.matchAll(/https?:\/\/[^\s"'<>`]+/g)].map(m => m[0]))];
-const allowed = externalUrls.every(u => u.includes('gstatic.com/antigravity') || u.includes('generativelanguage.googleapis.com'));
+const allowed = externalUrls.every(u =>
+  u.includes('gstatic.com/antigravity') ||
+  u.includes('generativelanguage.googleapis.com') ||
+  u.includes('api.elevenlabs.io') ||
+  u.includes('din-worker.workers.dev')
+);
 assert(allowed, 'Unexpected external URLs: ' + JSON.stringify(externalUrls));
 
 // 3. DOM ID integrity
@@ -47,6 +52,7 @@ function makeParam(val = 0) {
 function makeNode() {
   return {
     gain: makeParam(1),
+    playbackRate: makeParam(1),
     frequency: makeParam(440),
     detune: makeParam(0),
     Q: makeParam(1),
@@ -123,7 +129,7 @@ function makeEl(id = '') {
     getContext() {
       const grad = { addColorStop() {} };
       return {
-        setTransform() {}, createRadialGradient: () => grad, createLinearGradient: () => grad,
+        setTransform() {}, clearRect() {}, fillText() {}, createRadialGradient: () => grad, createLinearGradient: () => grad,
         fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fill() {}, arc() {}, save() {}, restore() {}
       };
     }
@@ -317,6 +323,82 @@ assert(Math.abs(pE2.hz - 82.41) < 3, 'Low male E2 pitch detection failed: ' + pE
 const pQuiet = api.detectPitchAutoCorr(new Float32Array(2048), 48000);
 assert.strictEqual(pQuiet.hz, -1, 'Silence must return -1');
 
+// Test I: AI Vocal voice commands & Studio Vocal Channel Strip
+api.parseLocalCommand('Bytt til Sarah');
+assert.strictEqual(api.state.aiVoiceId, 'EXAVITQu4vr4xnSDxMaL', 'Voice command "Sarah" must select Sarah voice ID');
+api.parseLocalCommand('Skru av min vokal');
+assert.strictEqual(api.state.tracks.aiVocal.on, false, '"Skru av min vokal" must turn aiVocal OFF');
+api.parseLocalCommand('Kvinnevokal');
+assert.strictEqual(api.state.tracks.aiVocal.on, true, '"Kvinnevokal" must turn aiVocal ON');
+assert.strictEqual(api.state.tracks.aiVocal.mode, 'diva', '"Kvinnevokal" must set diva mode');
+
+const dummyBuf = eng.ctx.createBuffer(1, 44100, 44100);
+['diva', 'clean', 'french', 'octave'].forEach(mode => {
+  eng.playVocalLoopBuffer(1.0, dummyBuf, 0.9, mode);
+});
+
+// Read emitted MIDI chunks back independently, including program changes and swing.
+function readMidiChannels(bytes) {
+  const file = Buffer.from(bytes);
+  const channels = new Map();
+  let offset = 14;
+  function readLength() {
+    let value = 0;
+    let byte;
+    do {
+      byte = file.readUInt8(offset++);
+      value = value * 128 + (byte & 127);
+    } while (byte & 128);
+    return value;
+  }
+  for (let track = 0; track < file.readUInt16BE(10); track++) {
+    assert.equal(file.toString('ascii', offset, offset + 4), 'MTrk');
+    const end = offset + 8 + file.readUInt32BE(offset + 4);
+    offset += 8;
+    let tick = 0;
+    while (offset < end) {
+      tick += readLength();
+      const status = file.readUInt8(offset++);
+      if (status === 255) {
+        const type = file.readUInt8(offset++);
+        const size = readLength();
+        offset += size;
+        if (type === 47) assert.equal(tick, 4 * 4 * 480);
+      } else if ((status & 240) === 192) {
+        offset++;
+      } else {
+        const note = file.readUInt8(offset++);
+        const velocity = file.readUInt8(offset++);
+        assert(note < 128 && velocity < 128);
+        if ((status & 240) === 144) {
+          const id = status & 15;
+          if (!channels.has(id)) channels.set(id, []);
+          channels.get(id).push({ tick, note, velocity });
+        }
+      }
+    }
+    assert.equal(offset, end);
+  }
+  assert.equal(offset, file.length);
+  return channels;
+}
+api.parseLocalCommand('Mer energi');
+api.state.tracks.arp.mode = 'down';
+const parts = readMidiChannels(api.buildMidiBytes());
+assert.deepEqual(Array.from(parts.keys()).sort(), [0,1,2,3,4,5,6,9]);
+assert.equal(parts.get(6).length, 16);
+assert.equal(parts.get(3).length, 64);
+assert(parts.get(3)[0].note > parts.get(3)[1].note);
+assert(parts.get(3)[1].tick > 120);
+api.parseLocalCommand('Bare bass og trommer');
+api.parseLocalCommand('Bass 0%');
+assert.deepEqual(Array.from(readMidiChannels(api.buildMidiBytes()).keys()), [9]);
+assert.equal(api.parseLocalCommand('Skru på gitar og stryk'), true);
+api.parseLocalCommand('Ta bort gitar og legg på orgel');
+assert.equal(api.state.tracks.texture.mode, 'strings');
+assert.equal(api.state.tracks.texture.on, true);
+assert.equal(api.state.tracks.chords.mode, 'organ');
+assert.equal(api.state.tracks.chords.on, true);
 console.log('ALL CHECKS PASSED!');
 console.log({
   bytes: Buffer.byteLength(htmlA, 'utf8'),
