@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Neon Disco Studio 3.2</title>
+<title>Neon Disco Studio 3.2.1</title>
 <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -462,6 +462,9 @@
   }
   #commandFeedback { line-height: 1.5; overflow-wrap: anywhere; }
   #commandFeedback:empty { display: none; }
+  .mic-music { display: grid; grid-template-columns: auto minmax(70px, 1fr) 4ch; align-items: center; gap: 8px; font-size: 12px; }
+  #sliderMicMusic { min-width: 0; height: 32px; }
+  #valMicMusic { color: var(--primary); text-align: right; font-variant-numeric: tabular-nums; }
   #cmdInput:focus-visible { outline: 2px solid #38e8ff; }
   #vocalChoices { display: flex; flex-wrap: wrap; gap: 6px; }
   #vocalChoices .pill-btn[aria-pressed="true"] {
@@ -498,7 +501,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 class="text-base font-extrabold tracking-tight truncate-text">Neon Disco</h1>
-          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.2</span>
+          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.2.1</span>
         </div>
       </div>
     </div>
@@ -576,6 +579,11 @@
         <input id="cmdInput" aria-label="Livekommando" type="text" placeholder="Prøv «mer bass»" class="flex-1 min-w-0 rounded-xl px-3 py-2 text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
         <button type="submit" class="rounded-xl px-3 py-2 text-xs font-bold border-0 bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0">Kjør</button>
       </form>
+    </div>
+    <div class="mic-music">
+      <label for="sliderMicMusic" class="font-semibold">Musikk med mikrofon på</label>
+      <input id="sliderMicMusic" class="slider" type="range" min="0" max="100" step="5" value="100" autocomplete="off" />
+      <output for="sliderMicMusic" id="valMicMusic">100%</output>
     </div>
     <p id="commandFeedback" role="status" aria-live="polite" class="text-xs text-[var(--foreground)]"></p>
     <section id="vocalStudioCard" class="hidden rounded-xl p-2.5 border border-[var(--border)] bg-[var(--background)] space-y-2" aria-label="Vokalstudio">
@@ -1188,6 +1196,7 @@
     comp.connect(limiter);
     limiter.connect(masterGain);
 
+    let monitorGain = null;
     let analyser = null;
     let recNode = null;
     function attachLiveRecorder() {
@@ -1212,7 +1221,11 @@
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 128;
       analyser.smoothingTimeConstant = 0.76;
-      masterGain.connect(analyser);
+      // Only the speakers/headphones follow the mic music control. Record the full mix.
+      monitorGain = audioCtx.createGain();
+      monitorGain.gain.value = micActive ? micMusicLevel : 1;
+      masterGain.connect(monitorGain);
+      monitorGain.connect(analyser);
       analyser.connect(audioCtx.destination);
     } else {
       masterGain.connect(audioCtx.destination);
@@ -1929,6 +1942,7 @@
     return {
       ctx: audioCtx,
       masterGain,
+      monitorGain,
       masterFilter,
       delayGain,
       reverbGain,
@@ -1995,7 +2009,7 @@
   }
 
   function unlockIosPlaybackSession() {
-    setIosAudioSession(duckedForMic ? 'play-and-record' : 'playback');
+    setIosAudioSession(micActive ? 'play-and-record' : 'playback');
     try {
       if (!iosUnlockAudio) {
         iosUnlockAudio = document.createElement('audio');
@@ -2036,8 +2050,7 @@
   function syncAllAudioParams() {
     if (!engine) return;
     const t = engine.ctx.currentTime;
-    const targetVol = duckedForMic ? state.masterVol * 0.14 : state.masterVol;
-    engine.masterGain.gain.setTargetAtTime(targetVol, t, 0.03);
+    engine.masterGain.gain.setTargetAtTime(state.masterVol, t, 0.03);
     if (state.macro !== 'build' && state.macro !== 'break') {
       engine.masterFilter.frequency.setTargetAtTime(state.filterCutoff, t, 0.03);
     }
@@ -2720,20 +2733,26 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     parseLocalCommand(raw);
   }
 
-  // ---- VOICE RECOGNITION (WITH LIVE INTERIM TEXT, AUTO-DUCKING & CLEAR DIAGNOSTICS) ----
+  // ---- VOICE RECOGNITION AND MIC MONITOR MIX ----
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
   let listening = false;
   let voiceLang = 'nb-NO';
-  let duckedForMic = false;
+  let micActive = false;
+  let micMusicLevel = 1;
 
-  function setMicDuck(on) {
-    duckedForMic = on;
-    // CRITICAL FOR iOS 17+: 'playback' blocks mic input! Switch to 'play-and-record' while listening, back to 'playback' after.
-    setIosAudioSession(on ? 'play-and-record' : 'playback');
+  function syncMonitorLevel() {
     if (!engine) return;
-    const targetVol = on ? state.masterVol * 0.14 : state.masterVol;
-    engine.masterGain.gain.setTargetAtTime(targetVol, engine.ctx.currentTime, 0.05);
+    const gain = engine.monitorGain.gain;
+    const now = engine.ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(micActive ? micMusicLevel : 1, now, 0.03);
+  }
+
+  function setMicActive(on) {
+    micActive = on;
+    setIosAudioSession(on ? 'play-and-record' : 'playback');
+    syncMonitorLevel();
   }
 
   function showVoiceStatus(msg, isError = false) {
@@ -2761,7 +2780,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       return 'Talegjenkjenning krever internett-tilkobling i Chrome/Safari. Bruk tekstfeltet i mellomtiden.';
     }
     if (code === 'no-speech') {
-      return 'Hørte ingen tale — prøv igjen litt nærmere mikrofonen (musikken dempes automatisk mens du snakker).';
+      return 'Hørte ingen tale. Prøv å snakke nærmere mikrofonen eller skru ned «Musikk med mikrofon på».';
     }
     return `Mikrofonfeil (${code}) — bruk tekstfeltet eller hurtigknappene under.`;
   }
@@ -2808,7 +2827,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
 
       listening = true;
       btn.textContent = 'Stopp';
-      setMicDuck(true);
+      setMicActive(true);
       showVoiceStatus('● Lytter (' + (voiceLang === 'nb-NO' ? 'Norsk' : 'English') + ')… Snakk nå!');
 
       rec.onresult = (e) => {
@@ -2830,7 +2849,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
 
       rec.onerror = (e) => {
         handledFinal = true;
-        setMicDuck(false);
+        setMicActive(false);
         listening = false;
         btn.textContent = 'Snakk';
         logJson('voice.error', { error: e.error });
@@ -2838,7 +2857,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       };
 
       rec.onend = () => {
-        setMicDuck(false);
+        setMicActive(false);
         listening = false;
         btn.textContent = 'Snakk';
         // Rescue interim speech on Safari/mobile if onend fired before isFinal
@@ -2851,7 +2870,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       try {
         rec.start();
       } catch (err) {
-        setMicDuck(false);
+        setMicActive(false);
         listening = false;
         btn.textContent = 'Snakk';
         showVoiceStatus('Kunne ikke starte mikrofon her (' + String(err.message || err) + '). Bruk tekstfeltet eller åpne i Chrome.', true);
@@ -2961,7 +2980,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       humStream.getTracks().forEach(tr => tr.stop());
       humStream = null;
     }
-    setMicDuck(false);
+    setMicActive(false);
   }
 
   async function toggleHumRecording() {
@@ -2990,9 +3009,8 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     try {
       humOpening = true;
       // Switch iOS audioSession to play-and-record BEFORE requesting getUserMedia!
-      setMicDuck(true);
+      setMicActive(true);
       const eng = ensureAudio();
-      setIosAudioSession('play-and-record');
       if (eng.ctx.state !== 'running') {
         await eng.ctx.resume().catch(() => {});
       }
@@ -3360,7 +3378,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       singStream.getTracks().forEach(tr => tr.stop());
       singStream = null;
     }
-    setMicDuck(false);
+    setMicActive(false);
     const btn = document.getElementById('singVocalBtn');
     if (btn) btn.textContent = 'Syng vokal';
   }
@@ -3443,9 +3461,8 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
 
     try {
       singOpening = true;
-      setMicDuck(true);
+      setMicActive(true);
       const eng = ensureAudio();
-      setIosAudioSession('play-and-record');
       if (eng.ctx.state !== 'running') await eng.ctx.resume().catch(() => {});
 
       singStream = await navigator.mediaDevices.getUserMedia({
@@ -4731,6 +4748,11 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     syncAllAudioParams();
     syncSlidersUI();
   };
+  document.getElementById('sliderMicMusic').oninput = (e) => {
+    micMusicLevel = Number(e.target.value) / 100;
+    document.getElementById('valMicMusic').textContent = e.target.value + '%';
+    if (micActive) syncMonitorLevel();
+  };
   document.getElementById('sliderMaster').oninput = (e) => {
     state.masterVol = Number(e.target.value) / 100;
     syncAllAudioParams();
@@ -4818,7 +4840,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   resizeCanvas();
   probeStudioServer();
   logJson('session.init', {
-    app: 'Neon Disco Studio 3.2',
+    app: 'Neon Disco Studio 3.2.1',
     key: state.keyId,
     bpm: state.bpm,
     tracks: Object.keys(state.tracks).length

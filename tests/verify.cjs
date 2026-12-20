@@ -43,7 +43,7 @@ function makeParam(val = 0) {
     setValueAtTime() {},
     linearRampToValueAtTime() {},
     exponentialRampToValueAtTime() {},
-    setTargetAtTime() {},
+    setTargetAtTime(target) { this.target = target; },
     cancelScheduledValues() {},
     cancelAndHoldAtTime() {}
   };
@@ -88,6 +88,7 @@ class MockAudioContext {
   createAnalyser() { return Object.assign(makeNode(), { fftSize: 128, frequencyBinCount: 64, smoothingTimeConstant: 0.75 }); }
   createStereoPanner() { return makeNode(); }
   createScriptProcessor() { return makeNode(); }
+  createMediaStreamSource() { return makeNode(); }
   createBuffer(ch, len, sr) {
     const chs = Array.from({ length: ch }, () => new Float32Array(len));
     return { sampleRate: sr, duration: len / sr, length: len, numberOfChannels: ch, getChannelData: i => chs[i] };
@@ -122,7 +123,7 @@ function makeEl(id = '') {
     append(...children) {},
     remove() {},
     focus() {},
-    click() {},
+    click() { return Promise.all((listeners.click || []).map(fn => fn({target: this}))); },
     closest() { return null; },
     getBoundingClientRect() { return { left: 0, top: 0, width: 420, height: 260 }; },
     getContext() {
@@ -160,6 +161,10 @@ const sandbox = {
   clearInterval() {},
   requestAnimationFrame: () => 1,
   AudioContext: MockAudioContext,
+  SpeechRecognition: class {
+    start() {}
+    stop() { this.onend(); }
+  },
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   localStorage: {
     getItem: k => storage.get(k) || null,
@@ -414,7 +419,48 @@ assert.equal(api.state.tracks.texture.mode, 'strings');
 assert.equal(api.state.tracks.texture.on, true);
 assert.equal(api.state.tracks.chords.mode, 'organ');
 assert.equal(api.state.tracks.chords.on, true);
-console.log('ALL CHECKS PASSED!');
+async function testMicLevels() {
+  let streams = 0;
+  sandbox.navigator.audioSession = {type: 'playback'};
+  sandbox.navigator.mediaDevices = {getUserMedia: async () => {
+    streams++;
+    return {getTracks: () => [{stop() { streams--; }}]};
+  }};
+  const master = eng.masterGain.gain;
+  const level = param => param.target ?? param.value;
+  const music = () => level(master) * (eng.monitorGain ? level(eng.monitorGain.gain) : 1);
+  const original = api.state.masterVol;
+  const input = (id, value) => elCache.get(id).oninput({target: {value: String(value)}});
+  for (const id of ['singVocalBtn', 'humBtn', 'voiceBtn']) {
+    const button = elCache.get(id);
+    await button.click();
+    assert.equal(sandbox.navigator.audioSession.type, 'play-and-record');
+    assert.equal(streams, id === 'voiceBtn' ? 0 : 1);
+    assert.equal(music(), original, id + ' lowered music to ' + music() / original);
+    input('sliderMicMusic', 65);
+    assert.equal(music(), original * 0.65);
+    assert.equal(level(master), original, 'Monitor control changed the recording bus');
+    input('sliderMaster', 50);
+    assert.equal(music(), 0.5 * 0.65);
+    await button.click();
+    assert.equal(streams, 0);
+    assert.equal(sandbox.navigator.audioSession.type, 'playback');
+    assert.equal(music(), 0.5);
+    input('sliderMaster', original * 100);
+    input('sliderMicMusic', 100);
+  }
+  sandbox.navigator.mediaDevices.getUserMedia = async () => { throw Error('Denied'); };
+  input('sliderMicMusic', 0);
+  for (const id of ['humBtn', 'singVocalBtn']) {
+    await elCache.get(id).click();
+    assert.equal(sandbox.navigator.audioSession.type, 'playback');
+    assert.equal(music(), original, 'Mic rejection left the monitor muted');
+  }
+}
+testMicLevels().then(() => console.log('ALL CHECKS PASSED!')).catch(err => {
+  console.error(err);
+  process.exitCode = 1;
+});
 console.log({
   bytes: Buffer.byteLength(htmlA, 'utf8'),
   lines: htmlA.split(/\r?\n/).length,
