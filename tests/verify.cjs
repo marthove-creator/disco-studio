@@ -287,6 +287,10 @@ const wavBytes = new Uint8Array(wavBlob.parts[0]);
 assert.strictEqual(String.fromCharCode(wavBytes[0], wavBytes[1], wavBytes[2], wavBytes[3]), 'RIFF', 'Valid RIFF header');
 assert.strictEqual(String.fromCharCode(wavBytes[8], wavBytes[9], wavBytes[10], wavBytes[11]), 'WAVE', 'Valid WAVE header');
 assert.strictEqual(wavBytes.length, 44 + 100 * 4, 'Exact 16-bit stereo PCM byte length');
+const peaks = new Float32Array([0.5, 1, 1.5, -1.5]);
+const pcm = new Int16Array(api.encodeWav([peaks], [peaks], 4, 44100).parts[0], 44);
+assert.equal(pcm[0], 16383);
+assert(pcm[2] < pcm[4] && pcm[4] < 32767 && pcm[6] > -32768);
 
 // Test G: Full 64-step audio synthesis stress test across every instrument mode + build->auto-drop
 const eng = api.ensureAudio();
@@ -419,6 +423,66 @@ assert.equal(api.state.tracks.texture.mode, 'strings');
 assert.equal(api.state.tracks.texture.on, true);
 assert.equal(api.state.tracks.chords.mode, 'organ');
 assert.equal(api.state.tracks.chords.on, true);
+// All starting songs have their own melody, bass, harmony and beat. Compare
+// actual note scheduling to the MIDI file so a changed label cannot pass.
+function testStartingSongs() {
+  const state = api.state;
+  const signatures = new Map([0, 1, 2, 9].map(channel => [channel, new Set()]));
+  const originalVolume = state.masterVol;
+  const singer = state.tracks.aiVocal;
+  for (const [id, key, bpm, lead, bass] of [
+    ['neon', 'Dm', 122, 'synth', 'octave'],
+    ['solfunk', 'Am', 104, 'flute', 'slap'],
+    ['nattpuls', 'Cm', 136, 'pluck', 'moog']
+  ]) {
+    assert(api.selectSong(id, true));
+    assert.equal(state.songId, id);
+    assert.equal(state.keyId, key);
+    assert.equal(state.bpm, bpm);
+    assert.equal(state.tracks.lead.mode, lead);
+    assert.equal(state.tracks.bass.mode, bass);
+    assert.equal(state.tracks.aiVocal, singer);
+    assert.equal(state.masterVol, originalVolume);
+    assert.equal(state.macro, null);
+    const channels = readMidiChannels(api.buildMidiBytes());
+    for (const [ch, variants] of signatures) {
+      const notes = channels.get(ch);
+      assert(notes.length > 8);
+      // Ignore volume, tempo, swing and simple key changes.
+      variants.add(JSON.stringify(notes.map(n => [Math.round(n.tick / 120), n.note - notes[0].note])));
+    }
+    const events = [[], [], []];
+    const collect = (channel, t, pitch) => events[channel].push([Math.round(t * bpm * 8), pitch]);
+    const spy = {
+      ...eng,
+      playBass(t, m) { collect(1, t, m); },
+      playLead(t, m) { collect(2, t, m); },
+      playChord(t, notes) { notes.forEach(m => collect(0, t, m)); }
+    };
+    for (let step = 0; step < 64; step++) {
+      api.runStepOnEngine(spy, step % 16, Math.floor(step / 16), step * 15 / bpm);
+    }
+    events.forEach((notes, channel) => assert.deepEqual(notes,
+      channels.get(channel).map(n => [n.tick, n.note]), id + ' playback vs MIDI, channel ' + channel));
+    state.topline[0].semi = -42;
+    state.patterns.kick[0] = 0;
+  }
+  for (const [channel, variants] of signatures) assert.equal(variants.size, 3, 'Distinct parts on channel ' + channel);
+  assert(api.parseLocalCommand('Bytt til Solfunk'));
+  assert.equal(state.topline[0].semi, -42);
+  assert(api.selectSong('solfunk', true));
+  assert.equal(state.topline[0].semi, 12);
+  assert.equal(state.patterns.kick[0], 1);
+  assert(api.parseLocalCommand('sett tre'));
+  assert.equal(state.songId, 'nattpuls');
+  assert(api.parseLocalCommand('Neon Disco'));
+  assert(api.selectSong('neon', true));
+  assert.equal(state.topline[0].semi, 7);
+  assert.equal(state.patterns.kick[0], 1);
+  assert.equal(api.selectSong('unknown'), false);
+  assert.equal(state.songId, 'neon');
+}
+testStartingSongs();
 async function testMicLevels() {
   let streams = 0;
   sandbox.navigator.audioSession = {type: 'playback'};
