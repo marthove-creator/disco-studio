@@ -20,7 +20,6 @@ const externalUrls = [...new Set([...htmlA.matchAll(/https?:\/\/[^\s"'<>`]+/g)].
 const allowed = externalUrls.every(u =>
   u.includes('gstatic.com/antigravity') ||
   u.includes('generativelanguage.googleapis.com') ||
-  u.includes('api.elevenlabs.io') ||
   u.includes('din-worker.workers.dev')
 );
 assert(allowed, 'Unexpected external URLs: ' + JSON.stringify(externalUrls));
@@ -91,7 +90,7 @@ class MockAudioContext {
   createScriptProcessor() { return makeNode(); }
   createBuffer(ch, len, sr) {
     const chs = Array.from({ length: ch }, () => new Float32Array(len));
-    return { sampleRate: sr, length: len, numberOfChannels: ch, getChannelData: i => chs[i] };
+    return { sampleRate: sr, duration: len / sr, length: len, numberOfChannels: ch, getChannelData: i => chs[i] };
   }
   createBufferSource() { return Object.assign(makeNode(), { buffer: null }); }
 }
@@ -323,19 +322,35 @@ assert(Math.abs(pE2.hz - 82.41) < 3, 'Low male E2 pitch detection failed: ' + pE
 const pQuiet = api.detectPitchAutoCorr(new Float32Array(2048), 48000);
 assert.strictEqual(pQuiet.hz, -1, 'Silence must return -1');
 
-// Test I: AI Vocal voice commands & Studio Vocal Channel Strip
-api.parseLocalCommand('Bytt til Sarah');
-assert.strictEqual(api.state.aiVoiceId, 'EXAVITQu4vr4xnSDxMaL', 'Voice command "Sarah" must select Sarah voice ID');
+// Recorded vocals work without credentials, with the same timing in every mode.
+assert(!/elevenlabs|speech-to-speech/i.test(htmlA));
 api.parseLocalCommand('Skru av min vokal');
-assert.strictEqual(api.state.tracks.aiVocal.on, false, '"Skru av min vokal" must turn aiVocal OFF');
-api.parseLocalCommand('Kvinnevokal');
-assert.strictEqual(api.state.tracks.aiVocal.on, true, '"Kvinnevokal" must turn aiVocal ON');
-assert.strictEqual(api.state.tracks.aiVocal.mode, 'diva', '"Kvinnevokal" must set diva mode');
-
-const dummyBuf = eng.ctx.createBuffer(1, 44100, 44100);
-['diva', 'clean', 'french', 'octave'].forEach(mode => {
-  eng.playVocalLoopBuffer(1.0, dummyBuf, 0.9, mode);
-});
+assert.equal(api.state.tracks.aiVocal.on, false);
+const cutoff = api.state.filterCutoff;
+for (const [command, mode] of [
+  ['Kvinnevokal', 'octave'], ['Lys stemme', 'bright'], ['Original', 'clean'],
+  ['Diva', 'diva'], ['Fransk vokal', 'french'], ['Lys oktav', 'octave']
+]) {
+  assert(api.parseLocalCommand(command));
+  assert.equal(api.state.tracks.aiVocal.on, true);
+  assert.equal(api.state.tracks.aiVocal.mode, mode);
+  assert.equal(api.state.filterCutoff, cutoff);
+  eng.playVocalLoopBuffer(1.0, eng.ctx.createBuffer(1, 44100, 44100), 0.9, mode, 0.25);
+}
+for (const sr of [44100, 48000]) {
+  const low = makeSine(110, sr, sr / 2, 0.4);
+  const original = low.slice();
+  for (const octave of [false, true]) {
+    const result = api.shapeVocal(low, sr, octave);
+    assert.equal(result.length, original.length);
+    assert.deepEqual(low, original);
+    assert(result.every(x => Number.isFinite(x) && Math.abs(x) < 1));
+    const middle = Math.floor(sr / 4);
+    const pitch = api.detectPitchAutoCorr(result.subarray(middle, middle + 4096), sr);
+    assert(Math.abs(pitch.hz - (octave ? 220 : 110)) < 3, 'Unexpected pitch ' + pitch.hz);
+  }
+  assert(api.shapeVocal(new Float32Array(2048), sr, true).every(sample => sample === 0));
+}
 
 // Read emitted MIDI chunks back independently, including program changes and swing.
 function readMidiChannels(bytes) {
