@@ -432,8 +432,8 @@ function testStartingSongs() {
   const singer = state.tracks.aiVocal;
   for (const [id, key, bpm, lead, bass] of [
     ['neon', 'Dm', 122, 'synth', 'octave'],
-    ['solfunk', 'Am', 104, 'flute', 'slap'],
-    ['nattpuls', 'Cm', 136, 'pluck', 'moog']
+    ['solfunk', 'Am', 114, 'brass', 'slap'],
+    ['nattpuls', 'Cm', 132, 'pulse', 'moog']
   ]) {
     assert(api.selectSong(id, true));
     assert.equal(state.songId, id);
@@ -445,6 +445,20 @@ function testStartingSongs() {
     assert.equal(state.masterVol, originalVolume);
     assert.equal(state.macro, null);
     const channels = readMidiChannels(api.buildMidiBytes());
+    const melody = channels.get(2);
+    const phrase = state.topline.length;
+    assert.equal(melody.length, 2 * phrase);
+    const pitches = melody.map(event => event.note);
+    if (id === 'neon') {
+      assert.deepEqual(pitches.slice(0, phrase), [69,65,67,62,65,69,67,69,72,69,67,65,64]);
+      assert.deepEqual(pitches.slice(phrase), pitches.slice(0, phrase));
+    } else {
+      assert.equal(state.backingVersion, 2);
+      assert.deepEqual(pitches.slice(0, 4), pitches.slice(phrase, phrase + 4), 'Opening motif must return');
+      assert.notDeepEqual(pitches.slice(phrase - 5, phrase), pitches.slice(-5), 'Vary the last bar');
+      assert(new Set(melody.map(n => n.velocity)).size > 3, 'Preserve accents');
+      assert.equal(state.tracks.arp.on, false);
+    }
     for (const [ch, variants] of signatures) {
       const notes = channels.get(ch);
       assert(notes.length > 8);
@@ -471,10 +485,14 @@ function testStartingSongs() {
   assert(api.parseLocalCommand('Bytt til Solfunk'));
   assert.equal(state.topline[0].semi, -42);
   assert(api.selectSong('solfunk', true));
-  assert.equal(state.topline[0].semi, 12);
+  assert.equal(state.topline[0].semi, 7);
   assert.equal(state.patterns.kick[0], 1);
   assert(api.parseLocalCommand('sett tre'));
   assert.equal(state.songId, 'nattpuls');
+  assert(api.parseLocalCommand('Bytt melodi til blås'));
+  assert.equal(state.tracks.lead.mode, 'brass');
+  assert(api.parseLocalCommand('Bytt melodi til puls'));
+  assert.equal(state.tracks.lead.mode, 'pulse');
   assert(api.parseLocalCommand('Neon Disco'));
   assert(api.selectSong('neon', true));
   assert.equal(state.topline[0].semi, 7);

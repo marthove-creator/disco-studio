@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Neon Disco Studio 3.3</title>
+<title>Neon Disco Studio 3.4</title>
 <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -423,10 +423,12 @@
   }
   .roll-bar {
     width: 100%;
+    height: var(--first);
     border-radius: 3px;
     background: linear-gradient(180deg, #38e8ff, #ff4fd8);
     transition: height 0.12s ease;
   }
+  .roll-wrap.answer .roll-bar { height: var(--second); }
 
   /* 16-Step Matrix */
   .step-cell {
@@ -523,7 +525,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 class="text-base font-extrabold tracking-tight truncate-text">Neon Disco</h1>
-          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.3</span>
+          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.4</span>
         </div>
       </div>
     </div>
@@ -918,20 +920,20 @@
 
   const PATTERN_PRESETS = {
     solfunk: {
-      kick:       [1,0,0,1, 0,0,0,1, 0,0,1,0, 0,0,0,0],
+      kick:       [1,0,0,1, 0,0,1,0, 1,0,1,0, 0,0,0,0],
       clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
       hat:        [0,0,1,0, 1,0,1,1, 0,0,1,0, 1,0,0,0],
       openHat:    [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0],
       tambourine: [0,1,0,0, 0,1,0,0, 0,1,0,1, 0,1,0,0],
-      bass:       [1,0,0,1, 0,1,0,1, 0,0,1,0, 0,0,1,0]
+      bass:       [1,0,1,1, 0,0,1,0, 1,0,1,0, 0,1,1,0]
     },
     nattpuls: {
-      kick:       [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,1],
-      clap:       [0,0,0,0, 1,0,0,0, 0,0,0,1, 1,0,0,0],
-      hat:        [0,1,0,1, 0,1,0,1, 0,1,0,1, 0,1,1,1],
+      kick:       [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+      clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      hat:        [1,0,0,1, 0,1,0,0, 1,0,0,1, 0,1,1,1],
       openHat:    [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
       tambourine: [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,1,0,1],
-      bass:       [0,0,1,0, 0,1,1,0, 0,0,1,1, 0,0,1,0]
+      bass:       [1,0,1,0, 0,1,1,0, 1,0,1,0, 0,0,1,1]
     },
     sparse: {
       kick:       [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
@@ -1008,6 +1010,7 @@
     progId: 'classic',
     styleId: 'disco',
     songId: 'neon',
+    backingVersion: 2,
     themeIdx: 0,
     macro: null, // 'build' | 'break'
     macroTimer: 0,
@@ -1022,7 +1025,7 @@
       texture:    { label: 'Gitar / Stryk', color: '#34d399', on: false, vol: 0.58, mode: 'guitar', modes: [['guitar','Gitar'],['strings','Stryk'],['both','Begge']] },
       arp:        { label: 'Arpeggio', color: '#60a5fa', on: false, vol: 0.50, mode: 'updown', modes: [['up','Opp'],['down','Ned'],['updown','Sikk-sakk'],['rnd','Glitre']] },
       vocal:      { label: 'Vokalchop', color: '#fb7185', on: true,  vol: 0.54, mode: 'ah',     modes: [['ah','Ah/Oh'],['ee','Ee/Eh'],['hey','Hey']] },
-      lead:       { label: 'Melodi', color: '#f472b6', on: true,  vol: 0.64, mode: 'synth',  modes: [['synth','Synth'],['flute','Fløyte'],['pluck','Pluck']] },
+      lead:       { label: 'Melodi', color: '#f472b6', on: true,  vol: 0.64, mode: 'synth',  modes: [['synth','Synth'],['flute','Fløyte'],['pluck','Pluck'],['brass','Blås'],['pulse','Puls']] },
       aiVocal:    { label: 'Din vokal', color: '#f59e0b', on: true, vol: 0.92, mode: 'octave', modes: vocalModes }
     },
     patterns: deepClone(PATTERN_PRESETS.disco),
@@ -1040,7 +1043,7 @@
   function captureMix() {
     const { songId, styleId, bpm, swing, sidechain, spaceAmt, filterCutoff, filterQ,
       keyId, progId, tracks, patterns, topline, manualRecCursor } = state;
-    return deepClone({ songId, styleId, bpm, swing, sidechain, spaceAmt, filterCutoff, filterQ,
+    return deepClone({ songId, styleId, backingVersion: state.backingVersion, bpm, swing, sidechain, spaceAmt, filterCutoff, filterQ,
       keyId, progId, tracks, patterns, topline, manualRecCursor });
   }
 
@@ -1049,7 +1052,8 @@
     const mix = deepClone(originalMix);
     Object.assign(mix, settings, { songId, styleId: songId, progId: songId });
     mix.patterns = deepClone(PATTERN_PRESETS[songId]);
-    mix.topline = notes.map(([step, semi, dur]) => ({ step, semi, dur }));
+    // The 32-step phrase repeats once with a different ending over chords 3 and 4.
+    mix.topline = notes.map(([step, semi, dur, accent, answer]) => ({ step, semi, dur, accent, answer }));
     for (const [id, [mode, vol]] of Object.entries(parts)) {
       Object.assign(mix.tracks[id], { mode, on: vol > 0, vol: vol || mix.tracks[id].vol });
     }
@@ -1061,41 +1065,44 @@
     solfunk: {
       name: 'Solfunk', tint: '#ffcb66',
       mix: arrange('solfunk', {
-        keyId: 'Am', bpm: 104, swing: 0.29, sidechain: 0.35, spaceAmt: 0.26, filterCutoff: 11200, filterQ: 0.85
+        keyId: 'Am', bpm: 114, swing: 0.22, sidechain: 0.43, spaceAmt: 0.21, filterCutoff: 12400, filterQ: 0.95
       }, {
-        drums: ['funk', 0.9], tambourine: ['shaker', 0.39], bass: ['slap', 1.02],
-        chords: ['rhodes', 0.8], texture: ['guitar', 0.56], arp: ['up', 0],
-        vocal: ['ee', 0], lead: ['flute', 0.85]
+        drums: ['funk', 0.92], tambourine: ['shaker', 0.43], bass: ['slap', 0.93],
+        chords: ['rhodes', 0.68], texture: ['guitar', 0.61], arp: ['up', 0],
+        vocal: ['ee', 0], lead: ['brass', 0.85]
       }, [
-        [2, 12, 4], [6, 14, 1], [7, 12, 2], [10, 7, 4], [15, 10, 1],
-        [16, 12, 3], [19, 9, 1], [20, 7, 3], [24, 5, 2], [26, 3, 4]
+        [0, 7, 2, 1.08], [2, 7, 1, 0.76], [3, 10, 1, 0.88], [4, 12, 3, 1.15],
+        [8, 7, 2, 1], [11, 10, 1, 0.85], [12, 12, 2, 1.06], [14, 15, 2, 1, 14],
+        [16, 14, 3, 1.1, 15], [19, 12, 1, 0.83], [20, 9, 2, 1, 10], [22, 7, 2, 0.85],
+        [26, 5, 1, 0.86, 7], [27, 7, 1, 0.82, 10], [28, 9, 3, 1, 12]
       ]),
       // Semitones above each chord's bass root, with a different pickup into each bar.
       bass: [
-        { 3: 7, 5: 10, 7: 12, 10: 7, 14: 4 },
-        { 3: 4, 5: 7, 7: 12, 10: 10, 14: 6 },
-        { 3: 7, 5: 11, 7: 12, 10: 7, 14: 4 },
-        { 3: 4, 5: 7, 7: 11, 10: 12, 14: 8 }
+        { 2: 12, 3: 10, 6: 7, 10: 12, 13: 3, 14: 4 },
+        { 2: 12, 3: 10, 6: 7, 10: 4, 13: 2, 14: 4 },
+        { 2: 12, 3: 11, 6: 7, 10: 12, 13: 2, 14: 4 },
+        { 2: 12, 3: 7, 6: 4, 10: 12, 13: 11, 14: 7 }
       ]
     },
     nattpuls: {
       name: 'Nattpuls', tint: '#60f4ed',
       mix: arrange('nattpuls', {
-        keyId: 'Cm', bpm: 136, swing: 0.02, sidechain: 0.8, spaceAmt: 0.39, filterCutoff: 9200, filterQ: 1.7
+        keyId: 'Cm', bpm: 132, swing: 0.04, sidechain: 0.62, spaceAmt: 0.29, filterCutoff: 11600, filterQ: 1.2
       }, {
-        drums: ['club', 0.82], tambourine: ['groove', 0], bass: ['moog', 0.89],
-        chords: ['synth', 0.38], texture: ['strings', 0.4], arp: ['down', 0.27],
-        vocal: ['hey', 0], lead: ['pluck', 0.93]
+        drums: ['club', 0.84], tambourine: ['groove', 0], bass: ['moog', 0.88],
+        chords: ['synth', 0.44], texture: ['strings', 0.35], arp: ['down', 0],
+        vocal: ['hey', 0], lead: ['pulse', 0.82]
       }, [
-        [0, 12, 1], [2, 12, 1], [3, 19, 2], [6, 15, 1], [8, 12, 1],
-        [9, 14, 1], [10, 15, 2], [13, 10, 2], [16, 12, 1], [18, 12, 1],
-        [19, 7, 2], [22, 8, 1], [23, 7, 1], [24, 5, 2], [27, 7, 1], [30, 10, 2]
+        [0, 7, 3, 1.04], [3, 7, 1, 0.74], [4, 12, 4, 1.13],
+        [9, 10, 2, 0.95], [11, 7, 2, 0.87], [14, 3, 2, 0.8],
+        [16, 7, 3, 1.04, 5], [19, 7, 1, 0.74, 5], [20, 12, 3, 1.13, 10],
+        [23, 15, 3, 1.08, 14], [27, 12, 2, 0.9], [30, 10, 1, 0.79]
       ]),
       bass: [
-        { 5: 12, 11: 7, 14: 3 },
-        { 5: 7, 11: 12, 14: 7 },
-        { 5: 12, 11: 7, 14: 4 },
-        { 5: 7, 11: 12, 14: 14 }
+        { 2: 12, 5: 7, 10: 12, 14: 10, 15: 7 },
+        { 2: 12, 5: 7, 10: 12, 14: 4, 15: 7 },
+        { 2: 12, 5: 7, 10: 12, 14: 11, 15: 7 },
+        { 2: 12, 5: 7, 10: 12, 14: 7, 15: 10 }
       ]
     }
   };
@@ -1138,8 +1145,9 @@
     const midis = def.notes.map(i => rootMidi + 12 + i);
     return { name, rootMidi, midis, offset: def.offset, quality: def.quality };
   }
-  function getToplineMidi(noteObj, keyId = state.keyId) {
+  function getToplineMidi(noteObj, keyId = state.keyId, bar = 0) {
     const key = getKeyObj(keyId);
+    if (bar % 4 >= 2 && Number.isFinite(noteObj.answer)) return key.padBase + noteObj.answer;
     if (typeof noteObj.semi === 'number') return key.padBase + noteObj.semi;
     return noteObj.midi || key.padBase;
   }
@@ -1948,14 +1956,24 @@
 
     function playLead(t, midi, vol, dur, mode) {
       const hz = midiToFreq(midi);
+      const brass = mode === 'brass';
+      const pulse = mode === 'pulse';
       const o1 = audioCtx.createOscillator();
       o1.type = mode === 'flute' ? 'sine' : mode === 'pluck' ? 'triangle' : 'sawtooth';
       o1.frequency.setValueAtTime(hz, t);
 
       const o2 = audioCtx.createOscillator();
-      o2.type = mode === 'flute' ? 'triangle' : 'square';
+      o2.type = mode === 'flute' ? 'triangle' : brass ? 'sawtooth' : 'square';
       o2.frequency.setValueAtTime(hz * (mode === 'flute' ? 2 : 1), t);
       o2.detune.value = 7;
+      if (brass || pulse) {
+        o1.detune.value = -6;
+        if (brass) {
+          // A quick scoop into each attack, like two horns landing on one note.
+          o2.detune.setValueAtTime(-82, t);
+          o2.detune.linearRampToValueAtTime(7, t + 0.035);
+        }
+      }
 
       const vib = audioCtx.createOscillator();
       vib.frequency.value = 5.2;
@@ -1966,16 +1984,19 @@
 
       const f = audioCtx.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.setValueAtTime(mode === 'pluck' ? 4600 : mode === 'flute' ? 2800 : 3800, t);
-      f.frequency.exponentialRampToValueAtTime(mode === 'pluck' ? 480 : 1250, t + dur);
+      f.frequency.setValueAtTime(mode === 'pluck' ? 4600 : mode === 'flute' ? 2800 : brass ? 780 : 3800, t);
+      if (brass) f.frequency.linearRampToValueAtTime(3500, t + 0.024);
+      f.frequency.exponentialRampToValueAtTime(mode === 'pluck' ? 480 : brass ? 800 : 1250, t + dur);
       f.Q.value = mode === 'synth' ? 2.6 : 1.1;
 
-      const g1 = audioCtx.createGain(); g1.gain.value = 0.22;
-      const g2 = audioCtx.createGain(); g2.gain.value = mode === 'flute' ? 0.05 : 0.075;
+      const g1 = audioCtx.createGain(); g1.gain.value = brass || pulse ? 0.17 : 0.22;
+      const g2 = audioCtx.createGain(); g2.gain.value = mode === 'flute' ? 0.05 : brass ? 0.135 : 0.075;
       const env = audioCtx.createGain();
       env.gain.setValueAtTime(0.001, t);
       env.gain.linearRampToValueAtTime(vol * 0.9, t + 0.009);
-      if (state.songId === 'solfunk' && mode === 'flute' && dur > 0.1) {
+      if (brass || pulse) {
+        env.gain.linearRampToValueAtTime(vol * (pulse ? 0.53 : 0.32), t + dur * (pulse ? 0.71 : 0.49));
+      } else if (state.songId === 'solfunk' && mode === 'flute' && dur > 0.1) {
         env.gain.linearRampToValueAtTime(vol * 0.52, t + dur * 0.68);
       } else if (state.songId === 'nattpuls' && mode === 'pluck' && dur > 0.1) {
         env.gain.linearRampToValueAtTime(vol * 0.38, t + dur * 0.34);
@@ -1984,6 +2005,15 @@
 
       o1.connect(g1); o2.connect(g2);
       g1.connect(f); g2.connect(f);
+      if (pulse) {
+        // Keep a round lower octave beneath the bright syncopated lead.
+        const low = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        low.type = 'triangle';
+        low.frequency.value = hz / 2;
+        gain.gain.value = 0.15;
+        low.connect(gain); gain.connect(f);
+        low.start(t); low.stop(t + dur + 0.03);
+      }
       f.connect(env);
       env.connect(sidechainBus); env.connect(delayNodeL); env.connect(revHp);
 
@@ -2199,9 +2229,22 @@
   }
 
   // ---- SHARED STEP SCHEDULER (LIVE + OFFLINE) ----
+  // Version 3.3 saved the note triggers, but the bass intervals and chord hits lived in code.
+  const previousBass = {
+    solfunk: [
+      { 3: 7, 5: 10, 7: 12, 10: 7, 14: 4 },
+      { 3: 4, 5: 7, 7: 12, 10: 10, 14: 6 },
+      { 3: 7, 5: 11, 7: 12, 10: 7, 14: 4 },
+      { 3: 4, 5: 7, 7: 11, 10: 12, 14: 8 }
+    ],
+    nattpuls: [
+      { 5: 12, 11: 7, 14: 3 }, { 5: 7, 11: 12, 14: 7 },
+      { 5: 12, 11: 7, 14: 4 }, { 5: 7, 11: 12, 14: 14 }
+    ]
+  };
   function getChordHits(mode) {
-    if (state.styleId === 'solfunk' && mode === 'rhodes') return [0, 7, 10];
-    if (state.styleId === 'nattpuls' && mode === 'synth') return [2, 6, 10, 14];
+    if (state.styleId === 'solfunk' && mode === 'rhodes') return state.backingVersion === 1 ? [0, 7, 10] : [0, 6, 10, 13];
+    if (state.styleId === 'nattpuls' && mode === 'synth') return state.backingVersion === 1 ? [2, 6, 10, 14] : [2, 6, 11, 14];
     if (mode === 'piano') return [0, 3, 6, 8, 11, 14];
     if (mode === 'organ') return [0, 6, 12];
     return [0, 3, 8, 11];
@@ -2209,7 +2252,7 @@
 
   function getBassMidiForStep(chord, step, bar) {
     let bm = chord.rootMidi - 12;
-    const line = SONGS[state.styleId]?.bass;
+    const line = state.backingVersion === 1 ? previousBass[state.styleId] : SONGS[state.styleId]?.bass;
     if (line && state.progId === state.styleId) return bm + (line[bar % 4][step] ?? 0);
     if (step === 2 || step === 10 || step === 15) bm += 12; // iconic disco octave bounce
     if (step === 13) bm += 7; // fifth push
@@ -2353,7 +2396,7 @@
       const slot = (bar % 2) * 16 + step;
       state.topline.forEach(n => {
         if (n.step === slot) {
-          targetEngine.playLead(when, getToplineMidi(n), state.tracks.lead.vol, stepDur * (n.dur || 1.8), state.tracks.lead.mode);
+          targetEngine.playLead(when, getToplineMidi(n, state.keyId, bar), state.tracks.lead.vol * (n.accent ?? 1), stepDur * (n.dur || 1.8), state.tracks.lead.mode);
           hits.lead = 1.0;
         }
       });
@@ -2771,14 +2814,14 @@
     texture: /\b(?:guitar|gitar(?:en)?|strings?|strenger?|stryk(?:ere|erne)?)\b/,
     arp: /\b(?:arp|arpeggio|arpeggiator(?:en)?)\b/,
     vocal: /\b(?:vocals?|vokal(?:en|er|chop)?|stemme[n]?)\b/,
-    lead: /\b(?:flute|floyte|pluck|melodi(?:en)?|melody|lead|topline)\b/
+    lead: /\b(?:flute|floyte|pluck|blas|brass|puls|pulse|melodi(?:en)?|melody|lead|topline)\b/
   };
   const MODE_WORDS = {
     drums: { club: /\b(?:heavy|tung[e]?|tyngre|klubb|club)\b/, funk: /\bfunk(?:y)?\b/, '909': /\b909\b/ },
     bass: { acid: /\bacid\b/, slap: /\b(?:slap|funky)\b/, moog: /\b(?:moog|dyp(?:ere)?|tyngre|deep(?:er)?)\b/, octave: /\b(?:oktav|octave)\b/ },
     chords: { rhodes: /\b(?:rhodes|el[- ]piano)\b/, organ: /\b(?:organ|orgel(?:et)?|leslie|hammond)\b/, piano: /\b(?:piano(?:et)?|m1)\b/, synth: /\bsynth\b/ },
     tambourine: { shaker: /\bshaker\b/, fast: /\b16\b/ },
-    lead: { flute: /\b(?:flute|floyte)\b/, pluck: /\bpluck\b/, synth: /\bsynth\b/ }
+    lead: { flute: /\b(?:flute|floyte)\b/, pluck: /\bpluck\b/, brass: /\b(?:blas|brass)\b/, pulse: /\bpulse?\b/, synth: /\bsynth\b/ }
   };
   const STYLE_WORDS = {
     studio54: /\bstudio ?54\b/, french: /\b(?:french|fransk)\b/, nudisco: /\b(?:nu[- ]?disco|soulful|funky disco)\b/,
@@ -4128,8 +4171,8 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       for (let rep = 0; rep < 2; rep++) {
         state.topline.forEach(n => {
           const tick = tickAt(rep * 32 + n.step);
-          const m = getToplineMidi(n);
-          leadEv.push({ tick, order: 1, data: [0x92, m, velocity('lead', 104)] });
+          const m = getToplineMidi(n, state.keyId, rep * 2);
+          leadEv.push({ tick, order: 1, data: [0x92, m, velocity('lead', 104 * (n.accent ?? 1))] });
           leadEv.push({ tick: tick + (n.dur || 2) * stepTicks, order: 0, data: [0x82, m, 0] });
         });
       }
@@ -4213,10 +4256,12 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       loadB.onclick = () => {
         if (!saved) return;
         const copy = deepClone(saved);
+        copy.backingVersion ??= 1;
         if (!Object.hasOwn(SONGS, copy.songId)) copy.songId = 'neon';
         if (copy.songId !== state.songId) songEdits.set(state.songId, captureMix());
         beforeReset = null;
         copy.tracks = { ...state.tracks, ...copy.tracks };
+        copy.tracks.lead.modes = deepClone(originalMix.tracks.lead.modes);
         copy.tracks.aiVocal.label = 'Din vokal';
         copy.tracks.aiVocal.modes = vocalModes;
         Object.assign(state, copy);
@@ -4596,6 +4641,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       cell.classList.toggle('now', state.playing && Number(cell.dataset.step) === state.currentStep);
     });
     const activeSlot = (state.currentBar % 2) * 16 + state.currentStep;
+    document.getElementById('melodyRoll').classList.toggle('answer', state.playing && state.currentBar >= 2);
     document.querySelectorAll('.roll-col').forEach(col => {
       col.classList.toggle('now', state.playing && Number(col.dataset.slot) === activeSlot);
     });
@@ -4689,9 +4735,12 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       if (note) {
         const bar = document.createElement('div');
         bar.className = 'roll-bar';
-        const pct = Math.max(22, Math.min(100, Math.round(((note.semi + 4) / 18) * 100)));
-        bar.style.height = pct + '%';
-        col.title = `${midiToName(getToplineMidi(note))} (steg ${s + 1}) — trykk for å fjerne`;
+        const height = semi => clamp(Math.round((semi + 4) * 5), 22, 100) + '%';
+        bar.style.setProperty('--first', height(note.semi));
+        bar.style.setProperty('--second', height(note.answer ?? note.semi));
+        const names = [midiToName(getToplineMidi(note))];
+        if (Number.isFinite(note.answer)) names.push(midiToName(getToplineMidi(note, state.keyId, 2)));
+        col.title = `${names.join(' / ')} (steg ${s + 1}) — trykk for å fjerne`;
         col.appendChild(bar);
         col.onclick = () => {
           state.topline = state.topline.filter(n => n.step !== s);
@@ -5075,7 +5124,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
   resizeCanvas();
   probeStudioServer();
   logJson('session.init', {
-    app: 'Neon Disco Studio 3.3',
+    app: 'Neon Disco Studio 3.4',
     key: state.keyId,
     bpm: state.bpm,
     tracks: Object.keys(state.tracks).length
