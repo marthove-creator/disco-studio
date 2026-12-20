@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Neon Disco Studio 3.4</title>
+<title>Neon Disco Studio 3.5</title>
 <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -195,23 +195,25 @@
   .song-heading strong { font-weight:800; }
   .song-heading button { color:var(--muted-foreground); font:inherit; background:none; border:none; cursor:pointer; padding:4px; }
   .song-heading button:hover { color:var(--foreground); }
-  #songRow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  #songRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   #songRow button {
-    position:relative; padding:9px 4px; color:var(--foreground); border:1px solid var(--border);
+    position:relative; padding:9px 8px; color:var(--foreground); border:1px solid var(--border);
     background:var(--card); cursor:pointer; border-radius:12px; font:inherit;
+    display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left;
   }
   #songRow button[aria-pressed="true"], #songRow button:hover { border-color:var(--tint); }
   #songRow button[aria-pressed="true"] {
     background:linear-gradient(115deg, color-mix(in srgb,var(--tint) 18%,transparent),transparent),var(--card);
     box-shadow:inset 0 -2px var(--tint);
   }
-  #songRow strong { display:block; font-size:clamp(12px,3.3vw,15px); font-weight:800; }
+  #songRow strong { display:block; font-size:clamp(12px,3.2vw,14px); font-weight:800; }
   #songRow small { display:block; margin-top:2px; font-size:11px; font-weight:600; color:var(--tint); }
-  #songRow svg { width:64px; height:24px; color:var(--tint); }
-  @media (min-width:620px) {
-    #songRow button { display:flex; justify-content:center; align-items:center; gap:14px; text-align:left; }
+  #songRow svg { width:52px; height:22px; color:var(--tint); flex-shrink:0; }
+  @media (min-width:680px) {
+    #songRow { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    #songRow button { padding:9px 10px; }
+    #songRow svg { width:58px; height:24px; }
   }
-  @media (max-width:619px) { #songRow svg { display:none; } }
 
   /* Vibe & Pill Buttons */
   .vibe-pill {
@@ -525,7 +527,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 class="text-base font-extrabold tracking-tight truncate-text">Neon Disco</h1>
-          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.4</span>
+          <span class="text-xs px-1.5 py-0.5 rounded-md font-bold" style="background:rgba(217,70,239,0.16);color:#e879f9;">3.5</span>
         </div>
       </div>
     </div>
@@ -842,26 +844,35 @@
   const DORIAN_SCALE = [0, 2, 3, 5, 7, 9, 10, 12];
   const MINOR_SCALE = [0, 2, 3, 5, 7, 8, 10, 12];
   function melodyScale() {
-    return state.progId === 'nattpuls' ? MINOR_SCALE : DORIAN_SCALE;
+    return state.progId === 'ibiza94' ? MINOR_SCALE : DORIAN_SCALE;
   }
 
   const PROGRESSIONS = {
-    solfunk: {
-      name: 'Solfunk',
+    riviera: {
+      name: 'Riviera',
       bars: [
         { offset: 0, quality: 'm9', notes: [0, 3, 7, 10, 14] },
-        { offset: 5, quality: '9', notes: [0, 4, 7, 10, 14] },
-        { offset: -2, quality: 'maj7', notes: [0, 4, 7, 11] },
+        { offset: 5, quality: 'm7', notes: [0, 3, 7, 10] },
+        { offset: 10, quality: '9', notes: [0, 4, 7, 10, 14] },
         { offset: 3, quality: 'maj7', notes: [0, 4, 7, 11] }
       ]
     },
-    nattpuls: {
-      name: 'Nattpuls',
+    studio79: {
+      name: 'Studio 79',
       bars: [
         { offset: 0, quality: 'm7', notes: [0, 3, 7, 10] },
-        { offset: -4, quality: 'maj7', notes: [0, 4, 7, 11] },
+        { offset: 5, quality: '9', notes: [0, 4, 7, 10, 14] },
         { offset: 3, quality: 'maj7', notes: [0, 4, 7, 11] },
-        { offset: -2, quality: 'add9', notes: [0, 4, 7, 14] }
+        { offset: 10, quality: 'maj7', notes: [0, 4, 7, 11] }
+      ]
+    },
+    ibiza94: {
+      name: 'Ibiza 94',
+      bars: [
+        { offset: 0, quality: 'm7', notes: [0, 3, 7, 10] },
+        { offset: 8, quality: 'maj7', notes: [0, 4, 7, 11] },
+        { offset: 10, quality: '', notes: [0, 4, 7, 12] },
+        { offset: 7, quality: 'm7', notes: [0, 3, 7, 10] }
       ]
     },
     classic: {
@@ -919,21 +930,29 @@
   ];
 
   const PATTERN_PRESETS = {
-    solfunk: {
-      kick:       [1,0,0,1, 0,0,1,0, 1,0,1,0, 0,0,0,0],
-      clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:        [0,0,1,0, 1,0,1,1, 0,0,1,0, 1,0,0,0],
-      openHat:    [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0],
-      tambourine: [0,1,0,0, 0,1,0,0, 0,1,0,1, 0,1,0,0],
-      bass:       [1,0,1,1, 0,0,1,0, 1,0,1,0, 0,1,1,0]
+    riviera: {
+      kick:       [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+      clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+      hat:        [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,0],
+      openHat:    [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+      tambourine: [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,1,1,1],
+      bass:       [1,0,1,1, 0,0,1,0, 1,0,1,0, 0,1,1,1]
     },
-    nattpuls: {
+    studio79: {
+      kick:       [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0],
+      clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      hat:        [1,1,1,0, 1,0,1,1, 1,0,1,0, 1,1,1,0],
+      openHat:    [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+      tambourine: [0,1,1,0, 0,1,1,0, 0,1,1,0, 0,1,1,1],
+      bass:       [1,0,1,0, 0,1,1,0, 1,0,1,1, 0,1,0,1]
+    },
+    ibiza94: {
       kick:       [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
       clap:       [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:        [1,0,0,1, 0,1,0,0, 1,0,0,1, 0,1,1,1],
-      openHat:    [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
-      tambourine: [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,1,0,1],
-      bass:       [1,0,1,0, 0,1,1,0, 1,0,1,0, 0,0,1,1]
+      hat:        [1,0,1,1, 1,0,1,0, 1,0,1,1, 1,0,1,1],
+      openHat:    [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+      tambourine: [0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,1,0],
+      bass:       [1,0,0,1, 0,0,1,0, 1,0,1,0, 0,1,0,1]
     },
     sparse: {
       kick:       [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
@@ -1062,47 +1081,70 @@
 
   const SONGS = {
     neon: { name: 'Neon Disco', tint: '#ff83d7', mix: originalMix },
-    solfunk: {
-      name: 'Solfunk', tint: '#ffcb66',
-      mix: arrange('solfunk', {
-        keyId: 'Am', bpm: 114, swing: 0.22, sidechain: 0.43, spaceAmt: 0.21, filterCutoff: 12400, filterQ: 0.95
+    riviera: {
+      name: 'Riviera', tint: '#38e8ff',
+      mix: arrange('riviera', {
+        keyId: 'Fm', bpm: 124, swing: 0.18, sidechain: 0.82, spaceAmt: 0.34, filterCutoff: 13200, filterQ: 1.35
       }, {
-        drums: ['funk', 0.92], tambourine: ['shaker', 0.43], bass: ['slap', 0.93],
-        chords: ['rhodes', 0.68], texture: ['guitar', 0.61], arp: ['up', 0],
-        vocal: ['ee', 0], lead: ['brass', 0.85]
+        drums: ['club', 0.94], tambourine: ['groove', 0.58], bass: ['moog', 0.90],
+        chords: ['piano', 0.78], texture: ['strings', 0.48], arp: ['updown', 0],
+        vocal: ['ah', 0.54], lead: ['synth', 0.74]
       }, [
-        [0, 7, 2, 1.08], [2, 7, 1, 0.76], [3, 10, 1, 0.88], [4, 12, 3, 1.15],
-        [8, 7, 2, 1], [11, 10, 1, 0.85], [12, 12, 2, 1.06], [14, 15, 2, 1, 14],
-        [16, 14, 3, 1.1, 15], [19, 12, 1, 0.83], [20, 9, 2, 1, 10], [22, 7, 2, 0.85],
-        [26, 5, 1, 0.86, 7], [27, 7, 1, 0.82, 10], [28, 9, 3, 1, 12]
+        // French Touch euphoria in Fm (padBase=53 -> F4..Eb5 lead register)
+        [0, 15, 2, 1.08], [3, 19, 1, 0.92], [4, 17, 2, 1.02], [7, 15, 1, 0.88],
+        [8, 12, 2, 0.96], [11, 15, 2, 1.04], [14, 17, 2, 1.0],
+        [16, 17, 2, 1.08, 19], [19, 19, 2, 1.12, 22], [22, 17, 2, 0.95, 19],
+        [24, 15, 2, 1.02, 17], [27, 12, 2, 0.92, 15], [30, 10, 2, 0.96, 14]
       ]),
-      // Semitones above each chord's bass root, with a different pickup into each bar.
       bass: [
-        { 2: 12, 3: 10, 6: 7, 10: 12, 13: 3, 14: 4 },
-        { 2: 12, 3: 10, 6: 7, 10: 4, 13: 2, 14: 4 },
-        { 2: 12, 3: 11, 6: 7, 10: 12, 13: 2, 14: 4 },
-        { 2: 12, 3: 7, 6: 4, 10: 12, 13: 11, 14: 7 }
+        { 2: 12, 3: 0, 6: 7, 10: 12, 13: 7, 14: 10, 15: 12 },
+        { 2: 12, 3: 0, 6: 7, 10: 12, 13: 5, 14: 7, 15: 10 },
+        { 2: 12, 3: 0, 6: 7, 10: 12, 13: 7, 14: 9, 15: 10 },
+        { 2: 12, 3: 0, 6: 7, 10: 12, 13: 11, 14: 9, 15: 7 }
       ]
     },
-    nattpuls: {
-      name: 'Nattpuls', tint: '#60f4ed',
-      mix: arrange('nattpuls', {
-        keyId: 'Cm', bpm: 132, swing: 0.04, sidechain: 0.62, spaceAmt: 0.29, filterCutoff: 11600, filterQ: 1.2
+    studio79: {
+      name: 'Studio 79', tint: '#fbbf24',
+      mix: arrange('studio79', {
+        keyId: 'Gm', bpm: 120, swing: 0.20, sidechain: 0.60, spaceAmt: 0.28, filterCutoff: 13800, filterQ: 1.1
       }, {
-        drums: ['club', 0.84], tambourine: ['groove', 0], bass: ['moog', 0.88],
-        chords: ['synth', 0.44], texture: ['strings', 0.35], arp: ['down', 0],
-        vocal: ['hey', 0], lead: ['pulse', 0.82]
+        drums: ['909', 0.94], tambourine: ['fast', 0.54], bass: ['slap', 0.92],
+        chords: ['organ', 0.72], texture: ['both', 0.62], arp: ['up', 0],
+        vocal: ['hey', 0.48], lead: ['pluck', 0.78]
       }, [
-        [0, 7, 3, 1.04], [3, 7, 1, 0.74], [4, 12, 4, 1.13],
-        [9, 10, 2, 0.95], [11, 7, 2, 0.87], [14, 3, 2, 0.8],
-        [16, 7, 3, 1.04, 5], [19, 7, 1, 0.74, 5], [20, 12, 3, 1.13, 10],
-        [23, 15, 3, 1.08, 14], [27, 12, 2, 0.9], [30, 10, 1, 0.79]
+        // Nile Rodgers / Purple Disco Machine funky Dorian hook in Gm (G4..F5)
+        [0, 12, 2, 1.08], [2, 15, 1, 0.90], [3, 17, 1, 0.96], [4, 19, 2, 1.12],
+        [7, 15, 1, 0.90], [8, 17, 2, 1.02], [11, 15, 1, 0.88], [12, 12, 2, 1.0], [14, 15, 2, 1.04],
+        [16, 19, 2, 1.10, 17], [19, 21, 2, 1.15, 21], [22, 19, 2, 0.98, 22],
+        [24, 17, 2, 1.02, 19], [27, 15, 2, 0.92, 17], [30, 14, 2, 0.96, 14]
       ]),
       bass: [
-        { 2: 12, 5: 7, 10: 12, 14: 10, 15: 7 },
-        { 2: 12, 5: 7, 10: 12, 14: 4, 15: 7 },
-        { 2: 12, 5: 7, 10: 12, 14: 11, 15: 7 },
-        { 2: 12, 5: 7, 10: 12, 14: 7, 15: 10 }
+        { 2: 12, 5: 7, 6: 10, 10: 12, 11: 10, 13: 7, 15: 10 },
+        { 2: 12, 5: 7, 6: 9, 10: 12, 11: 7, 13: 4, 15: 7 },
+        { 2: 12, 5: 7, 6: 11, 10: 12, 11: 7, 13: 9, 15: 11 },
+        { 2: 12, 5: 7, 6: 9, 10: 12, 11: 11, 13: 9, 15: 7 }
+      ]
+    },
+    ibiza94: {
+      name: 'Ibiza 94', tint: '#a855f7',
+      mix: arrange('ibiza94', {
+        keyId: 'Am', bpm: 126, swing: 0.12, sidechain: 0.72, spaceAmt: 0.36, filterCutoff: 14400, filterQ: 1.15
+      }, {
+        drums: ['909', 0.95], tambourine: ['groove', 0.58], bass: ['octave', 0.90],
+        chords: ['piano', 0.86], texture: ['strings', 0.42], arp: ['updown', 0],
+        vocal: ['ee', 0.56], lead: ['flute', 0.80]
+      }, [
+        // Euphoric 90s Sunset Piano House anthem in Am (A4..G5)
+        [0, 19, 2, 1.12], [3, 17, 1, 0.92], [4, 19, 2, 1.06], [7, 14, 1, 0.90],
+        [8, 15, 2, 1.02, 17], [11, 19, 2, 1.10, 19], [14, 17, 2, 0.98, 14],
+        [16, 15, 2, 1.08, 19], [19, 19, 2, 1.14, 22], [22, 15, 2, 0.96, 19],
+        [24, 12, 2, 1.04, 17], [27, 15, 2, 0.94, 14], [30, 14, 2, 0.96, 17]
+      ]),
+      bass: [
+        { 3: 12, 6: 7, 10: 12, 13: 7, 15: 10 },
+        { 3: 12, 6: 7, 10: 12, 13: 4, 15: 7 },
+        { 3: 12, 6: 7, 10: 12, 13: 7, 15: 12 },
+        { 3: 12, 6: 7, 10: 12, 13: 10, 15: 7 }
       ]
     }
   };
@@ -1996,10 +2038,10 @@
       env.gain.linearRampToValueAtTime(vol * 0.9, t + 0.009);
       if (brass || pulse) {
         env.gain.linearRampToValueAtTime(vol * (pulse ? 0.53 : 0.32), t + dur * (pulse ? 0.71 : 0.49));
-      } else if (state.songId === 'solfunk' && mode === 'flute' && dur > 0.1) {
-        env.gain.linearRampToValueAtTime(vol * 0.52, t + dur * 0.68);
-      } else if (state.songId === 'nattpuls' && mode === 'pluck' && dur > 0.1) {
-        env.gain.linearRampToValueAtTime(vol * 0.38, t + dur * 0.34);
+      } else if (state.songId === 'ibiza94' && mode === 'flute' && dur > 0.1) {
+        env.gain.linearRampToValueAtTime(vol * 0.58, t + dur * 0.65);
+      } else if (state.songId === 'studio79' && mode === 'pluck' && dur > 0.1) {
+        env.gain.linearRampToValueAtTime(vol * 0.44, t + dur * 0.36);
       }
       env.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
@@ -2243,8 +2285,8 @@
     ]
   };
   function getChordHits(mode) {
-    if (state.styleId === 'solfunk' && mode === 'rhodes') return state.backingVersion === 1 ? [0, 7, 10] : [0, 6, 10, 13];
-    if (state.styleId === 'nattpuls' && mode === 'synth') return state.backingVersion === 1 ? [2, 6, 10, 14] : [2, 6, 11, 14];
+    if (state.styleId === 'riviera' && mode === 'piano') return [0, 3, 8, 11, 14];
+    if (state.styleId === 'studio79' && mode === 'organ') return [0, 6, 10, 14];
     if (mode === 'piano') return [0, 3, 6, 8, 11, 14];
     if (mode === 'organ') return [0, 6, 12];
     return [0, 3, 8, 11];
@@ -2252,7 +2294,7 @@
 
   function getBassMidiForStep(chord, step, bar) {
     let bm = chord.rootMidi - 12;
-    const line = state.backingVersion === 1 ? previousBass[state.styleId] : SONGS[state.styleId]?.bass;
+    const line = SONGS[state.styleId]?.bass;
     if (line && state.progId === state.styleId) return bm + (line[bar % 4][step] ?? 0);
     if (step === 2 || step === 10 || step === 15) bm += 12; // iconic disco octave bounce
     if (step === 13) bm += 7; // fifth push
@@ -2543,10 +2585,14 @@
       btn.type = 'button';
       btn.dataset.song = id;
       btn.style.setProperty('--tint', tint);
-      const notes = mix.topline.map(({ step, semi, dur }) =>
-        `<rect x="${step * 3}" y="${30 - semi * 1.5}" width="${dur * 3 - 1}" height="3" rx="1"/>`).join('');
-      btn.innerHTML = `<svg aria-hidden="true" viewBox="0 0 96 34" fill="currentColor">${notes}</svg>
-        <span><strong>${name}</strong><small></small></span>`;
+      const semis = mix.topline.map(n => n.semi);
+      const minS = Math.min(...semis);
+      const span = Math.max(1, Math.max(...semis) - minS);
+      const notes = mix.topline.map(({ step, semi, dur }) => {
+        const y = Math.round(28 - ((semi - minS) / span) * 23);
+        return `<rect x="${step * 3}" y="${y}" width="${Math.max(2, dur * 3 - 1)}" height="3.5" rx="1"/>`;
+      }).join('');
+      btn.innerHTML = `<span><strong>${name}</strong><small></small></span><svg aria-hidden="true" viewBox="0 0 96 34" fill="currentColor">${notes}</svg>`;
       btn.onclick = () => selectSong(id);
       row.appendChild(btn);
     }
@@ -2845,11 +2891,13 @@
 
   function songCommand(raw) {
     const text = normalized(raw).trim().replace(/[.!?]+$/, '');
-    const match = text.match(/^(?:(?:velg|bytt til|spill) )?(?:(?:startlat|lat|sett) (1|2|3|en|ett|to|tre)|(?:startlat |lat |sett )?(neon disco|solfunk|nattpuls))$/);
+    const match = text.match(/^(?:(?:velg|bytt til|spill) )?(?:(?:startlat|lat|sett) (1|2|3|4|en|ett|to|tre|fire)|(?:startlat |lat |sett )?(neon disco|riviera|studio ?79|ibiza ?94|ibiza))$/);
     if (!match) return null;
     const name = match[1] || match[2];
     if (['neon disco', '1', 'en', 'ett'].includes(name)) return 'neon';
-    return ['solfunk', '2', 'to'].includes(name) ? 'solfunk' : 'nattpuls';
+    if (['riviera', '2', 'to'].includes(name)) return 'riviera';
+    if (['studio 79', 'studio79', '3', 'tre'].includes(name)) return 'studio79';
+    return 'ibiza94';
   }
 
   function parseLocalCommand(raw) {
@@ -4727,6 +4775,11 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
     const map = new Map();
     state.topline.forEach(n => map.set(n.step, n));
 
+    const allSemis = state.topline.flatMap(n => Number.isFinite(n.answer) ? [n.semi, n.answer] : [n.semi]);
+    const minS = allSemis.length ? Math.min(...allSemis) : 0;
+    const maxS = allSemis.length ? Math.max(...allSemis) : 12;
+    const span = Math.max(8, maxS - minS);
+
     for (let s = 0; s < 32; s++) {
       const col = document.createElement('div');
       col.className = 'roll-col';
@@ -4735,7 +4788,7 @@ Schema: style? disco|french|piano90|nudisco|studio54|video; scene? minimal|chill
       if (note) {
         const bar = document.createElement('div');
         bar.className = 'roll-bar';
-        const height = semi => clamp(Math.round((semi + 4) * 5), 22, 100) + '%';
+        const height = semi => clamp(Math.round(24 + ((semi - minS) / span) * 74), 22, 100) + '%';
         bar.style.setProperty('--first', height(note.semi));
         bar.style.setProperty('--second', height(note.answer ?? note.semi));
         const names = [midiToName(getToplineMidi(note))];

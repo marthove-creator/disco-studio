@@ -432,8 +432,9 @@ function testStartingSongs() {
   const singer = state.tracks.aiVocal;
   for (const [id, key, bpm, lead, bass] of [
     ['neon', 'Dm', 122, 'synth', 'octave'],
-    ['solfunk', 'Am', 114, 'brass', 'slap'],
-    ['nattpuls', 'Cm', 132, 'pulse', 'moog']
+    ['riviera', 'Fm', 124, 'synth', 'moog'],
+    ['studio79', 'Gm', 120, 'pluck', 'slap'],
+    ['ibiza94', 'Am', 126, 'flute', 'octave']
   ]) {
     assert(api.selectSong(id, true));
     assert.equal(state.songId, id);
@@ -481,14 +482,16 @@ function testStartingSongs() {
     state.topline[0].semi = -42;
     state.patterns.kick[0] = 0;
   }
-  for (const [channel, variants] of signatures) assert.equal(variants.size, 3, 'Distinct parts on channel ' + channel);
-  assert(api.parseLocalCommand('Bytt til Solfunk'));
+  for (const [channel, variants] of signatures) assert.equal(variants.size, 4, 'Distinct parts on channel ' + channel);
+  assert(api.parseLocalCommand('Bytt til Riviera'));
   assert.equal(state.topline[0].semi, -42);
-  assert(api.selectSong('solfunk', true));
-  assert.equal(state.topline[0].semi, 7);
+  assert(api.selectSong('riviera', true));
+  assert.equal(state.topline[0].semi, 15);
   assert.equal(state.patterns.kick[0], 1);
   assert(api.parseLocalCommand('sett tre'));
-  assert.equal(state.songId, 'nattpuls');
+  assert.equal(state.songId, 'studio79');
+  assert(api.parseLocalCommand('Ibiza 94'));
+  assert.equal(state.songId, 'ibiza94');
   assert(api.parseLocalCommand('Bytt melodi til blås'));
   assert.equal(state.tracks.lead.mode, 'brass');
   assert(api.parseLocalCommand('Bytt melodi til puls'));
